@@ -1,0 +1,189 @@
+# Hạ tầng dev: Kafka (KRaft) + HDFS (namenode, datanode)
+#   + Spark Standalone (1 master, 1 worker) + Airflow standalone + Kafka UI (:8082)
+#   + tools (Python: producer, tỷ giá, smoke test, pytest; chỉ chạy khi gọi).
+# Chạy từ gốc repo (Windows, macOS, Linux đều giống nhau, chỉ cần Docker):
+#   docker compose up -d --build                       # hoặc: make up
+#   docker compose run --rm tools python -m producer.main
+# Gốc repo có compose.yaml include file này. Cấu hình từng service: docker/<service>/config/.
+#
+# Chỉ máy chạy Power BI cần thêm dòng "127.0.0.1 datanode" vào file hosts
+# (Windows: C:\Windows\System32\drivers\etc\hosts), vì WebHDFS chuyển hướng sang datanode:9864.
+
+name: credit-card
+
+x-hadoop: &hadoop
+  image: apache/hadoop:3.3.6
+  user: root
+  env_file: ./hadoop/config/hadoop.env
+  networks: [ccnet]
+
+x-spark: &spark
+  build: ./spark
+  image: cc-spark:3.5.10
+  env_file: ./spark/config/spark.env
+  volumes:
+    - ../src:/opt/spark-apps/src:ro
+    - ../tests:/opt/spark-apps/tests:ro              # make test-spark
+    - ../pyproject.toml:/opt/spark-apps/pyproject.toml:ro   # cấu hình pytest
+    - ./spark/config/spark-defaults.conf:/opt/spark/conf/spark-defaults.conf:ro
+  networks: [ccnet]
+
+services:
+  kafka:
+    image: apache/kafka:3.8.1
+    hostname: kafka
+    container_name: cc-kafka
+    env_file: ./kafka/config/kafka.env
+    ports:
+      - "29092:29092"   # EXTERNAL listener cho client chạy trên máy host (tùy chọn)
+    volumes:
+      - kafka-data:/var/lib/kafka/data
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server kafka:9092 >/dev/null 2>&1"]
+      interval: 10s
+      timeout: 10s
+      retries: 12
+    networks: [ccnet]
+
+  kafka-init:
+    image: apache/kafka:3.8.1
+    container_name: cc-kafka-init
+    env_file: ./kafka/config/kafka-init.env
+    entrypoint: ["bash", "/init/create-topics.sh"]
+    volumes:
+      - ./kafka/create-topics.sh:/init/create-topics.sh:ro
+    depends_on:
+      kafka:
+        condition: service_healthy
+    restart: "no"
+    networks: [ccnet]
+
+  kafka-ui:
+    image: kafbat/kafka-ui:v1.5.1
+    container_name: cc-kafka-ui
+    env_file: ./kafka-ui/config/kafka-ui.env
+    ports:
+      - "8082:8080"   # Kafka UI (8080 của Airflow, 8081 của Spark)
+    depends_on:
+      kafka:
+        condition: service_healthy
+    networks: [ccnet]
+
+  namenode:
+    <<: *hadoop
+    hostname: namenode
+    container_name: cc-namenode
+    command: ["bash", "/init/namenode-entrypoint.sh"]
+    ports:
+      - "8020:8020"   # RPC (Spark: hdfs://localhost:8020)
+      - "9870:9870"   # Web UI + WebHDFS (Power BI, Airflow)
+    volumes:
+      - namenode-data:/hadoop/dfs/name
+      - ./hadoop/namenode-entrypoint.sh:/init/namenode-entrypoint.sh:ro
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://localhost:9870/webhdfs/v1/?op=GETFILESTATUS >/dev/null"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+
+  datanode:
+    <<: *hadoop
+    hostname: datanode
+    container_name: cc-datanode
+    command: ["hdfs", "datanode"]
+    ports:
+      - "9864:9864"   # HTTP (WebHDFS redirect đọc/ghi dữ liệu)
+      - "9866:9866"   # Data transfer (Spark client)
+    volumes:
+      - datanode-data:/hadoop/dfs/data
+    depends_on:
+      namenode:
+        condition: service_healthy
+
+  hdfs-init:
+    <<: *hadoop
+    container_name: cc-hdfs-init
+    command: ["bash", "/init/init-hdfs.sh"]
+    volumes:
+      - ./hadoop/init-hdfs.sh:/init/init-hdfs.sh:ro
+    depends_on:
+      namenode:
+        condition: service_healthy
+      datanode:
+        condition: service_started
+    restart: "no"
+
+  spark-master:
+    <<: *spark
+    hostname: spark-master
+    container_name: cc-spark-master
+    command: ["/opt/spark/bin/spark-class", "org.apache.spark.deploy.master.Master"]
+    ports:
+      - "8081:8080"   # Spark Master UI (8080 đã dùng cho Airflow)
+      - "4040:4040"   # Spark Application UI (driver chạy trong spark-master)
+    healthcheck:
+      # Master lắng nghe trên IP của hostname, không phải 127.0.0.1
+      test: ["CMD-SHELL", "bash -c 'echo > /dev/tcp/spark-master/7077'"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+
+  # 1 worker: 2 core, 2g (docker/spark/config/spark-worker.env)
+  spark-worker:
+    <<: *spark
+    hostname: spark-worker
+    container_name: cc-spark-worker
+    command: ["/opt/spark/bin/spark-class", "org.apache.spark.deploy.worker.Worker", "spark://spark-master:7077"]
+    env_file:
+      - ./spark/config/spark.env
+      - ./spark/config/spark-worker.env
+    depends_on:
+      spark-master:
+        condition: service_healthy
+
+  airflow:
+    build: ./airflow
+    image: cc-airflow:2.10.5
+    container_name: cc-airflow
+    command: standalone
+    env_file: ./airflow/config/airflow.env
+    ports:
+      - "8080:8080"
+    volumes:
+      - ../dags:/opt/airflow/dags:ro
+      - ../src:/opt/airflow/src:ro
+      - airflow-logs:/opt/airflow/logs
+    depends_on:
+      namenode:
+        condition: service_healthy
+    networks: [ccnet]
+
+  # Không tự chạy khi "up" (profile tools). Dùng: docker compose run --rm tools <lệnh>
+  # Mount cả repo vào /app; .env ở gốc repo được src/common/config.py đọc, nhưng các địa chỉ
+  # dưới đây (mạng Docker) được ưu tiên vì python-dotenv không ghi đè biến đã có.
+  tools:
+    build:
+      context: ..
+      dockerfile: docker/tools/Dockerfile
+    image: cc-tools:py3.10
+    profiles: [tools]
+    working_dir: /app
+    volumes:
+      - ..:/app
+    environment:
+      KAFKA_BOOTSTRAP: kafka:9092
+      HDFS_URL: hdfs://namenode:8020
+      WEBHDFS_URL: http://namenode:9870
+      SPARK_MASTER_UI_URL: http://spark-master:8080
+      AIRFLOW_URL: http://airflow:8080
+    networks: [ccnet]
+
+volumes:
+  kafka-data:
+  namenode-data:
+  datanode-data:
+  airflow-logs:
+
+networks:
+  ccnet:
+    name: ccnet

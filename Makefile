@@ -1,0 +1,72 @@
+.DEFAULT_GOAL := help
+
+# Makefile chỉ là lối tắt: mỗi target gọi đúng một lệnh docker compose.
+# Máy không có make (Windows PowerShell) chạy thẳng lệnh tương ứng, xem docs/ARCHITECTURE.md mục "Lệnh chạy".
+# Cần Docker Compose v2.20+ (compose.yaml ở gốc repo dùng include).
+DC := docker compose
+
+# Python (producer, tỷ giá, smoke, test) chạy trong container tools, đọc .env ở gốc repo.
+# Ghi đè từng lần chạy: PRODUCER_MAX_ROWS=10 make produce
+# Chỉ chuyển vào container những biến có giá trị: biến rỗng sẽ che mất giá trị trong .env
+# (python-dotenv không ghi đè biến đã tồn tại).
+PASS_VARS := RUN_ID CSV_PATH PRODUCER_MAX_ROWS PRODUCER_MIN_DELAY_S PRODUCER_MAX_DELAY_S
+TOOLS := $(DC) run --rm --build $(foreach v,$(PASS_VARS),$(if $($(v)),-e $(v)=$($(v)))) tools
+
+# Spark chạy trong cụm Docker; cấu hình ở docker/spark/config/spark-defaults.conf.
+# Code src/ được mount tại /opt/spark-apps/src trên mọi node.
+SPARK_SUBMIT := $(DC) exec spark-master /opt/spark/bin/spark-submit
+APPS := /opt/spark-apps/src
+
+help: ## Liệt kê các lệnh
+	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN{FS=":.*?## "}{printf "  \033[36m%-14s\033[0m %s\n", $$1, $$2}'
+
+# ---------- Hạ tầng ----------
+up: ## Khởi động Kafka, HDFS, Spark, Airflow và chạy init (topic, thư mục HDFS)
+	$(DC) up -d --build --remove-orphans
+	$(DC) ps
+
+down: ## Dừng container, giữ dữ liệu
+	$(DC) down
+
+reset: ## Dừng và XÓA toàn bộ volume (Kafka, HDFS, Airflow)
+	$(DC) down -v
+
+ps: ## Trạng thái container
+	$(DC) ps
+
+logs: ## Xem log, ví dụ: make logs s=namenode
+	$(DC) logs -f --tail=100 $(s)
+
+init: ## Chạy lại init topic + thư mục HDFS
+	$(DC) up kafka-init hdfs-init
+
+smoke: ## Kiểm tra Kafka, WebHDFS, Spark, Airflow
+	$(TOOLS) python scripts/smoke_test.py
+
+# ---------- Python ----------
+venv: ## (Tùy chọn) .venv trên máy host cho IDE, cần uv
+	uv sync --group streaming
+
+test: ## Chạy pytest trong container tools (tự bỏ qua tests/test_streaming*.py)
+	$(TOOLS) pytest -q -p no:cacheprovider
+
+test-spark: ## Chạy tests/test_streaming*.py trong spark-master (cần make up trước)
+	$(DC) exec -w /opt/spark-apps spark-master sh -c 'python3 -m pytest -q -p no:cacheprovider tests/test_streaming*.py'
+
+lint: ## Ruff trong container tools
+	$(TOOLS) ruff check --no-cache src dags tests scripts
+
+# ---------- Pipeline ----------
+produce: ## Chạy producer (đọc CSV_PATH, gửi vào Kafka)
+	$(TOOLS) python -m producer.main
+
+fx: ## Lấy tỷ giá hôm nay và ghi lên HDFS
+	$(TOOLS) python -m exchange_rate.service
+
+stream: ## Chạy Spark Structured Streaming trên cụm Spark (src/streaming/job.py)
+	$(SPARK_SUBMIT) $(APPS)/streaming/job.py
+
+spark-shell: ## Mở PySpark shell kết nối cụm Spark
+	$(DC) exec spark-master /opt/spark/bin/pyspark
+
+.PHONY: help up down reset ps logs init smoke venv test test-spark lint produce fx stream spark-shell

@@ -1,0 +1,9 @@
+# Điểm vào Docker Compose ở gốc repo, để mọi máy chạy cùng một lệnh ngắn:
+#   docker compose up -d --build
+# Định nghĩa service nằm trong docker/docker-compose.yml.
+
+# Giữ cùng tên project với docker/docker-compose.yml để dùng chung container và volume.
+name: credit-card
+
+include:
+  - docker/docker-compose.yml
