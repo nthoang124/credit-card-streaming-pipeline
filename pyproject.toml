@@ -1,0 +1,35 @@
+[project]
+name = "credit-card-streaming-pipeline"
+version = "0.1.0"
+description = "CSC17106 HD10 - Kafka, Spark Structured Streaming, HDFS, Airflow, Power BI"
+# Python 3.10 = Python trong image apache/spark:3.5.10 (driver và executor phải cùng bản minor).
+requires-python = ">=3.10,<3.11"
+dependencies = [
+    "confluent-kafka>=2.5",
+    "requests>=2.32",
+    "beautifulsoup4>=4.12",
+    "lxml>=5.0",
+    "hdfs>=2.7.3",
+    "python-dotenv>=1.0",
+]
+
+[dependency-groups]
+# Phải khớp Spark trong cụm Docker (docker/spark/Dockerfile: apache/spark:3.5.10).
+streaming = ["pyspark==3.5.10"]
+dev = ["pytest>=8", "ruff>=0.6"]
+
+[tool.uv]
+package = false
+default-groups = ["dev"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"
+src = ["src", "dags", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]
