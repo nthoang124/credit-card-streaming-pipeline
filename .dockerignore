@@ -1,0 +1,9 @@
+# Build context của image tools là gốc repo; image chỉ cần pyproject.toml và uv.lock.
+.git
+.venv
+.env
+data
+docs
+**/__pycache__
+.pytest_cache
+.ruff_cache

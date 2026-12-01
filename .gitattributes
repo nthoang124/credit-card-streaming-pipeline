@@ -1,0 +1,11 @@
+# Luôn dùng xuống dòng LF, kể cả khi clone trên Windows.
+# Script .sh, file .env, .conf được mount vào container Linux: nếu thành CRLF sẽ lỗi
+# "\r: command not found" hoặc giá trị cấu hình bị dính ký tự \r.
+* text=auto eol=lf
+
+# File nhị phân: không chuyển đổi
+*.pbix binary
+*.png  binary
+*.jpg  binary
+*.pdf  binary
+*.xlsx binary
