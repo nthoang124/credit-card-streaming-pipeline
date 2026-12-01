@@ -1,6 +1,6 @@
 # Tài liệu thiết kế dự án xử lý giao dịch thẻ tín dụng
 
-Phiên bản 1.1 · Ngày lập 08/11/2026 · Cập nhật 01/12/2026 · Hạn nộp dự kiến 08/12/2026
+Phiên bản 1.1 · Ngày lập 08/11/2026 · Cập nhật 01/12/2026 · Hạn nộp 16/12/2026
 
 Thay đổi ở bản 1.1: bỏ OneDrive. Power BI Desktop đọc trực tiếp file CSV snapshot trên HDFS. Xem mục 10.
 
@@ -15,12 +15,12 @@ Mô phỏng giao dịch POS từ CSV, truyền qua Kafka, xử lý bằng PySpar
 | Nội dung | Quyết định |
 |---|---|
 | Nhóm | 4 thành viên, ký hiệu A, B, C, D |
-| Tiến độ | Một tháng, hạn dự kiến 08/12/2026 |
+| Tiến độ | Hạn nộp 16/12/2026 (thứ Tư). Các mốc ở mục 15 |
 | Hiện trạng | Người dùng xác nhận đã thử thành công các bước chuẩn bị và kết nối ban đầu |
 | Tiền đầu vào | USD |
 | Nguồn tỷ giá | Vietcombank |
 | Loại tỷ giá | Mua chuyển khoản USD/VND |
-| Ngày áp dụng | Ngày producer đọc dòng CSV, tính theo Asia/Bangkok |
+| Ngày áp dụng | Ngày producer đọc dòng CSV, tính theo Asia/Ho_Chi_Minh |
 | Ngày giao dịch gốc | Phục vụ phân tích theo ngày, tháng, năm và khung giờ |
 | Nguồn báo cáo | File CSV snapshot trên HDFS, Power BI Desktop đọc qua WebHDFS |
 | Tần suất xuất báo cáo | Airflow tạo snapshot hằng ngày. Người xem bấm Refresh trong Power BI Desktop để nạp bản mới nhất |
@@ -95,7 +95,7 @@ A phụ trách tích hợp và thống nhất hợp đồng dữ liệu. C và D
 - Trường bắt buộc thiếu hoặc sai định dạng phải có lý do loại rõ ràng.
 - Schema thay đổi phải được A, B, C, D rà soát trước khi ghép luồng.
 
-Ngày giờ giao dịch gốc trong CSV chưa có múi giờ. Giữ nguyên ý nghĩa thời gian nguồn để phân tích, không tự dịch sang giờ Việt Nam. Asia/Bangkok chỉ được dùng cho thời điểm đọc và lịch vận hành.
+Ngày giờ giao dịch gốc trong CSV chưa có múi giờ. Giữ nguyên ý nghĩa thời gian nguồn để phân tích, không tự dịch sang giờ Việt Nam. Asia/Ho_Chi_Minh chỉ được dùng cho thời điểm đọc và lịch vận hành.
 
 ## 5. CSV nguồn
 
@@ -120,7 +120,7 @@ User,Card,Year,Month,Day,Time,Amount,Use Chip,Merchant Name,Merchant City,Mercha
 
 Cần kiểm tra CSV thật để xác nhận quy ước dấu phân cách Amount, giá trị âm, giá trị thiếu, thành phố giao dịch trực tuyến và ý nghĩa Card. Card có thể chỉ là mã thẻ nội bộ.
 
-Thiết kế đề xuất coi Amount âm là dữ liệu chờ rà soát cho đến khi xác nhận đó là hoàn tiền. Trường Errors? có nội dung được đưa vào nhóm giao dịch lỗi, không cộng doanh thu. Đây là quy tắc bổ sung cần nhóm xác nhận vì đề chỉ nêu rõ việc loại fraud.
+Đã chốt ở M0 (01/12/2026, chi tiết ở DATA_CONTRACT.md mục 6): Amount âm là hoàn tiền, được chấp nhận và giữ số âm. Trường Errors? có nội dung được đưa vào nhóm giao dịch lỗi, không cộng doanh thu. Merchant City trống vẫn được chấp nhận. Đây là quy tắc bổ sung của nhóm vì đề chỉ nêu rõ việc loại fraud.
 
 ## 6. Hợp đồng Producer → Kafka
 
@@ -145,7 +145,7 @@ Thiết kế đề xuất coi Amount âm là dữ liệu chờ rà soát cho đ�
 | source_file_id | string | Dấu vân tay nội dung file nguồn |
 | source_row_number | integer | Dòng dữ liệu, bắt đầu từ 1 và bỏ header |
 | read_at | timestamp | Thời điểm đọc dòng, có offset +07:00 |
-| fx_date | date | Ngày rút từ read_at tại Asia/Bangkok |
+| fx_date | date | Ngày rút từ read_at tại Asia/Ho_Chi_Minh |
 | transaction_date | date | Ngày giao dịch gốc |
 | transaction_time | string | Giờ giao dịch gốc đã đủ giây |
 | user_id, card_id | string | Người dùng và thẻ |
@@ -181,11 +181,11 @@ Dòng CSV không parse được ghi vào nhật ký lỗi producer cùng số d�
 2. Airflow lấy hoặc kiểm tra bản ghi tỷ giá vào đầu ngày.
 3. Ưu tiên API. Khi API lỗi, timeout hoặc trả sai cấu trúc, chuyển sang scraping.
 4. Dùng bản ghi hợp lệ đầu tiên làm tỷ giá chung của ngày, lưu bất biến để đối soát.
-5. Khi cả hai cách lỗi và chưa có tỷ giá ngày đó, chuyển giao dịch hợp lệ sang pending_fx.
-6. Khi có tỷ giá, xử lý lại pending_fx bằng event_id cũ.
-7. Không tự thay tỷ giá thiếu bằng 0 hoặc đổi ngày áp dụng.
+5. Khi cả hai cách lỗi và chưa có tỷ giá ngày đó, Spark dùng bản ghi tỷ giá có fx_date gần nhất trước đó và ghi fx_date của bản ghi đã dùng (chốt M0, bỏ pending_fx).
+6. Chưa có bản ghi tỷ giá nào thì job Spark dừng, chạy lấy tỷ giá rồi khởi động lại. Checkpoint chưa tiến nên không mất dữ liệu.
+7. Không tự thay tỷ giá thiếu bằng 0.
 
-Cuối tuần, tỷ giá đang được Vietcombank công bố tại ngày đọc có thể mang thời điểm cập nhật cũ. Lưu cả fx_date và source_published_at để giải thích. Nhóm cần xác nhận chính sách dùng bản công bố mới nhất hiện có trong trường hợp này.
+Cuối tuần, tỷ giá đang được Vietcombank công bố tại ngày đọc có thể mang thời điểm cập nhật cũ. Lưu cả fx_date và source_published_at để giải thích. Đã chốt ở M0: dùng bản công bố mới nhất hiện có.
 
 ## 8. Hợp đồng Kafka → Spark → HDFS
 
@@ -220,12 +220,11 @@ Ví dụ kiểm thử dùng tỷ giá giả định 25.000 VND/USD. Giao dịch 
 |---|---|---|
 | rejected | event_id, run_id, dữ liệu nguồn, reason_code, processed_at | Đối soát và phân tích lỗi |
 | fraud_audit | event_id, run_id, ngày giờ, merchant, city, user và nhãn fraud | Phân tích phần (*) |
-| pending_fx | Sự kiện hợp lệ đang thiếu tỷ giá | Xử lý bù |
 | fx_rates | Các bản ghi tỷ giá | Tra cứu và kiểm toán |
 
-Fraud dừng ở nhánh audit và không được tính vào tập giao dịch thành công. Mỗi sự kiện chỉ có một trạng thái nghiệp vụ cuối cùng. Khi pending_fx chuyển thành accepted phải cập nhật hoặc suy ra trạng thái cuối, tránh tính đồng thời ở cả hai nhóm.
+Fraud dừng ở nhánh audit và không được tính vào tập giao dịch thành công. Mỗi sự kiện chỉ có một trạng thái nghiệp vụ cuối cùng.
 
-Các reason_code đề xuất gồm INVALID_SCHEMA, INVALID_DATE, INVALID_AMOUNT, SOURCE_ERROR và FRAUD. Thiếu tỷ giá là trạng thái chờ, không phải lỗi nguồn.
+Các reason_code đề xuất gồm INVALID_SCHEMA, INVALID_DATE, INVALID_AMOUNT, SOURCE_ERROR và FRAUD. Thiếu tỷ giá không phải lỗi: Spark dùng tỷ giá gần nhất.
 
 ## 9. Tổ chức HDFS
 
@@ -235,7 +234,6 @@ Các reason_code đề xuất gồm INVALID_SCHEMA, INVALID_DATE, INVALID_AMOUNT
   processed/accepted/run_id=.../ingestion_date=YYYY-MM-DD/
   audit/rejected/run_id=.../
   audit/fraud/run_id=.../
-  pending/fx/run_id=.../
   checkpoints/transactions_v1/
   reports/staging/snapshot_id=.../
   reports/snapshots/snapshot_id=.../
@@ -261,7 +259,7 @@ Phương án cũ đi qua OneDrive và Power BI Service. Nhóm bỏ phương án 
 
 ### Lịch đề xuất
 
-- Job tỷ giá chạy lúc 00:05 mỗi ngày theo Asia/Bangkok, đồng thời hỗ trợ lấy khi bắt đầu mô phỏng.
+- Job tỷ giá chạy lúc 00:05 mỗi ngày theo Asia/Ho_Chi_Minh, đồng thời hỗ trợ lấy khi bắt đầu mô phỏng.
 - Job báo cáo chạy lúc 00:30, lấy mốc cutoff cố định theo ngày xử lý.
 - Chạy thủ công khi demo bằng cùng một quy trình.
 - Mỗi lần chạy có snapshot_id riêng để truy vết.
@@ -296,8 +294,8 @@ Power BI chỉ đọc reports/published/transactions.csv, không đọc staging 
 
 ### Kết nối Power BI Desktop với HDFS
 
-- Get Data → Hadoop File (HDFS). Server là địa chỉ WebHDFS của NameNode, ví dụ http://:9870 với Hadoop 3. Trong danh sách file trả về, chỉ lọc lấy /credit_card/reports/published/transactions.csv, không gộp cả thư mục.
-- Khi đọc, WebHDFS chuyển hướng sang DataNode theo hostname, mặc định qua cổng 9864. Nếu Hadoop chạy trong Docker hoặc WSL, máy chạy Power BI phải phân giải được hostname đó (ví dụ thêm vào file hosts của Windows) và truy cập được cổng đó. D cần kiểm tra điểm này sớm.
+- Get Data → Hadoop File (HDFS). Server là đường dẫn WebHDFS đầy đủ tới thư mục cần đọc: `http://localhost:9870/webhdfs/v1/credit_card/reports/published` (Authentication: Anonymous). Chỉ nhập `http://localhost:9870` sẽ lỗi *"unexpected character in the JSON input"* vì đó là trang web của NameNode. Trong danh sách file trả về, chỉ lấy transactions.csv (bấm Binary), không gộp cả thư mục.
+- Khi đọc, WebHDFS chuyển hướng sang DataNode theo hostname, mặc định qua cổng 9864. Vì Hadoop chạy trong Docker, máy chạy Power BI phải phân giải được hostname đó (ví dụ thêm vào file hosts của Windows) và truy cập được cổng đó. D cần kiểm tra điểm này sớm.
 - Đặt kiểu dữ liệu thủ công, không dùng tự nhận kiểu. merchant_name, user_id, card_id, zip, mcc là Text. merchant_name là mã số 64-bit có thể âm, nếu để kiểu số sẽ mất độ chính xác và gộp nhầm merchant. amount_usd, fx_rate, amount_vnd là Decimal. transaction_date là Date.
 - Cập nhật: sau khi DAG chạy thành công, bấm Refresh trong Power BI Desktop. Báo cáo hiển thị snapshot_id và snapshot_cutoff để đối chiếu với manifest.
 
@@ -340,53 +338,80 @@ Trang tổng quan có số giao dịch, tổng VND, top merchant và bộ lọc 
 
 Tỷ lệ fraud = số sự kiện fraud / tổng sự kiện có nhãn fraud hợp lệ trong cùng phạm vi. Không lấy mẫu số chỉ gồm accepted. Ngưỡng “giá trị lớn”, “liên tiếp” và “bất thường” phải ghi rõ trong báo cáo. Phân tích tương quan dân số cần nguồn bổ sung, không suy ra dân số từ CSV.
 
-## 12. Cấu trúc thư mục dự án đề xuất
+## 12. Cấu trúc thư mục dự án
 
-Các đường dẫn dưới đây mô tả tổ chức tương lai, chưa yêu cầu tạo các module.
+Cập nhật 01/12/2026 theo repo thực tế. Các mục đánh dấu *(sẽ tạo)* là file do task trong [tasks/TASKS.md](tasks/TASKS.md) tạo ra, chưa có trong repo. Chi tiết vai trò từng thành phần: [ARCHITECTURE.md](ARCHITECTURE.md).
 
 ```text
-credit_card_project/
-  README.md
-  docs/
-    PROJECT_DOCS.md
-    data_dictionary.md
-    demo_checklist.md
-  configs/
-    example.env
-    pipeline.yaml
-  infrastructure/
-    kafka/
-    hadoop/
-    airflow/
-  src/
-    producer/
-    exchange_rate/
-    streaming/
-    export/
-  dags/
-  schemas/
-    transaction_event_v1.json
-    accepted_transactions_v1.json
-    fx_rate_v1.json
-  data/
-    samples/
-    fixtures/
-  tests/
-    producer/
-    exchange_rate/
-    streaming/
-    export/
-    integration/
-  powerbi/
-    credit_card_report.pbix
-  scripts/
-  outputs/
-  .gitignore
+credit-card-streaming-pipeline/
+├── README.md                          # Giới thiệu, khởi động nhanh, hiện trạng, danh mục tài liệu (D6 cập nhật thêm)
+├── compose.yaml                       # include docker/docker-compose.yml: "docker compose ..." từ gốc repo
+├── Makefile                           # lối tắt docker compose: make up / down / init / smoke / stream / produce / fx / test
+├── pyproject.toml, uv.lock            # Python 3.10, pyspark 3.5.10, quản lý bằng uv
+├── .env.example                       # Biến cấu hình (copy thành .env)
+├── .gitignore, .gitattributes         # .gitattributes: giữ xuống dòng LF trên mọi máy
+├── .dockerignore
+├── docker/                            # Toàn bộ hạ tầng Docker (D)
+│   ├── docker-compose.yml             # project "credit-card", network ccnet
+│   ├── kafka/
+│   │   ├── config/                    # kafka.env, kafka-init.env (danh sách topic)
+│   │   └── create-topics.sh
+│   ├── hadoop/
+│   │   ├── config/                    # hadoop.env (core-site, hdfs-site)
+│   │   ├── namenode-entrypoint.sh     # format NameNode lần đầu
+│   │   └── init-hdfs.sh               # tạo cây /credit_card (mục 9)
+│   ├── spark/
+│   │   ├── config/                    # spark-defaults.conf, spark.env, spark-worker.env
+│   │   └── Dockerfile                 # Spark 3.5.10 + connector Kafka
+│   ├── airflow/
+│   │   ├── config/                    # airflow.env
+│   │   ├── Dockerfile
+│   │   └── requirements.txt
+│   └── tools/
+│       └── Dockerfile                 # Python 3.10 cho producer, tỷ giá, smoke test, pytest
+├── src/                               # Code Python, mount vào Spark và Airflow
+│   ├── common/                        # config.py, schemas.py – hợp đồng dùng chung (A)
+│   ├── producer/                      # main.py (sẽ tạo – B2) (B)
+│   ├── exchange_rate/                 # models.py, scraper.py; api.py, service.py (sẽ tạo – B3) (B)
+│   ├── streaming/                     # job.py (sẽ tạo – A2) (A)
+│   └── export/                        # snapshot.py – tạo và công bố snapshot (D)
+├── dags/                              # fx_rate_daily.py, report_snapshot_daily.py (D)
+├── data/
+│   ├── samples/                       # transactions_sample.csv – 24 dòng mẫu từ đề bài
+│   └── fixtures/                      # accepted_sample.csv (sẽ tạo – A0)
+├── tests/                             # pytest, mỗi khối một file test_<khối>.py; conftest.py có fixture spark
+│                                      # test_streaming*.py chạy bằng make test-spark, còn lại make test
+├── powerbi/                           # credit_card_report.pbix, bảng tính tay (sẽ tạo – C)
+├── scripts/
+│   └── smoke_test.py                  # kiểm tra Kafka, WebHDFS, Spark, Airflow (container tools)
+└── docs/
+    ├── ASSIGNMENT.md                  # Đề bài
+    ├── PROJECT.md                     # Tài liệu thiết kế (file này)
+    ├── ARCHITECTURE.md                # Kiến trúc, triển khai, mạng
+    ├── DATA_CONTRACT.md               # Hợp đồng dữ liệu chi tiết
+    ├── DAG_FLOW.md                    # Luồng DAG Airflow
+    ├── HOW_TO_RUN.md                  # Hướng dẫn chạy từng bước, lệnh docker compose và make
+    ├── TROUBLESHOOTING.md             # Xử lý lỗi thường gặp (Power BI, hosts, Docker, Airflow, test)
+    ├── tasks/                         # TASKS.md + file task của A, B, C, D
+    ├── analysis.md                    (sẽ tạo – C7)
+    └── demo_checklist.md              (sẽ tạo – D7)
 ```
 
-README hướng dẫn chạy dự án. PROJECT_DOCS là chuẩn thiết kế chung. Các schema mô tả hợp đồng cho việc kiểm tra đầu vào/đầu ra. fixtures chứa mẫu có kết quả mong đợi. outputs chứa tài liệu và bằng chứng nghiệm thu.
+### Khác với bản đề xuất ban đầu
 
-CSV dữ liệu lớn, file bí mật, token, checkpoint, log và dữ liệu runtime không đưa vào Git. configs/example.env chỉ chứa tên biến và giá trị mẫu.
+| Đề xuất ban đầu | Thực tế | Lý do |
+|---|---|---|
+| `infrastructure/kafka, hadoop, airflow` | `docker/<service>/` có thêm `spark/` và `tools/` | Gom toàn bộ hạ tầng Docker vào một chỗ. Spark chạy thành cụm trong Docker (1 master, 1 worker). Producer và tỷ giá chạy trong container `tools`, nên mỗi máy chỉ cần Docker |
+| `configs/example.env`, `pipeline.yaml` | `.env.example` ở gốc + `docker/<service>/config/` | Tham số ứng dụng (CSV, `RUN_ID`, tỷ giá…) nằm ở `.env`, container `tools` đọc file này; địa chỉ Kafka/HDFS trong Docker do compose đặt. Cấu hình container nằm cạnh service tương ứng |
+| Chạy lệnh bằng `make` trên WSL | `docker compose ...` từ gốc repo (`compose.yaml`), Makefile chỉ là lối tắt | Thành viên dùng Windows/macOS không cần WSL hay `make` |
+| `schemas/*.json` | `src/common/schemas.py` + [DATA_CONTRACT.md](DATA_CONTRACT.md) | Một nguồn chuẩn trong code, dùng trực tiếp được trong producer và Spark |
+| `docs/data_dictionary.md` | [DATA_CONTRACT.md](DATA_CONTRACT.md) | Đã gộp vào hợp đồng dữ liệu |
+| `tests/<khối>/`, `tests/integration/` | `tests/` phẳng | Số test ít, chưa cần chia thư mục |
+| `outputs/` | Chưa tạo | Bằng chứng nghiệm thu sẽ nằm trong báo cáo. Tạo khi cần |
+
+### Không đưa vào Git
+
+CSV dữ liệu lớn (`data/*.csv`, `data/raw/`), `.env`, token, checkpoint, log, `.venv/`, `build/` và dữ liệu runtime trong Docker volume. `.env.example` chỉ chứa tên biến và giá trị mẫu.
 
 ## 13. Cấu hình và vận hành
 
@@ -403,11 +428,13 @@ Chốt và ghi phiên bản thực tế của Java, Python, Kafka, Spark, Hadoop
 
 ### Trình tự chạy demo
 
-1. Kiểm tra Kafka, HDFS, Airflow, và kiểm tra WebHDFS truy cập được từ máy chạy Power BI.
-2. Chuẩn bị tỷ giá của ngày đọc hoặc xác nhận cơ chế chờ.
+Lệnh cụ thể cho từng bước: [DAG_FLOW.md](DAG_FLOW.md) mục 7 và [ARCHITECTURE.md](ARCHITECTURE.md) mục 4 "Lệnh chạy".
+
+1. Kiểm tra Kafka, HDFS, Spark, Airflow (smoke test), và kiểm tra WebHDFS truy cập được từ máy chạy Power BI.
+2. Chuẩn bị tỷ giá của ngày đọc (bắt buộc có ít nhất 1 bản ghi).
 3. Khởi động Spark với checkpoint dành cho phiên.
 4. Khởi động producer với run_id đã chọn.
-5. Theo dõi dữ liệu accepted, rejected và pending.
+5. Theo dõi dữ liệu accepted, rejected và fraud.
 6. Chạy DAG xuất báo cáo với cutoff rõ ràng.
 7. Mở Power BI Desktop, bấm Refresh, đối soát số liệu với manifest.json.
 8. Dừng producer trước, chờ Spark xử lý hết dữ liệu đã gửi, rồi dừng Spark.
@@ -433,7 +460,7 @@ Chốt và ghi phiên bản thực tế của Java, Python, Kafka, Spark, Hadoop
 | Thống kê ngày/tháng/năm | Khớp bảng đối chiếu tính tay | C |
 | Tổng duyệt | Một thành viên khác chạy lại được theo README | Cả nhóm |
 
-Đối soát cùng một run_id và cutoff. Đếm event_id duy nhất, phân biệt số lần delivery Kafka với số sự kiện logic. Tổng sự kiện parse hợp lệ phải được giải thích bằng các nhóm trạng thái cuối accepted, fraud, lỗi và pending. Dòng CSV không parse được đối soát riêng trong log producer.
+Đối soát cùng một run_id và cutoff. Đếm event_id duy nhất, phân biệt số lần delivery Kafka với số sự kiện logic. Tổng sự kiện parse hợp lệ phải được giải thích bằng các nhóm trạng thái cuối accepted, fraud và lỗi. Dòng CSV không parse được đối soát riêng trong log producer.
 
 ## 15. Phân công và mốc tích hợp
 
@@ -444,14 +471,21 @@ Chốt và ghi phiên bản thực tế của Java, Python, Kafka, Spark, Hadoop
 | C | Power BI, số liệu tính tay, phân tích | A và D nhận yêu cầu báo cáo |
 | D | HDFS, Airflow, snapshot công bố, WebHDFS cho Power BI | A và C nhận đường dẫn, lịch và log |
 
-- Bắt đầu bằng A làm xử lý dữ liệu mẫu, B làm producer và tỷ giá, C dựng mô hình từ CSV mẫu, D dựng DAG từ CSV mẫu.
-- 14/11 hoàn thành hợp đồng dữ liệu và bản triển khai riêng của từng thành phần.
-- 21/11 chạy luồng đầu cuối với dữ liệu nhỏ và tỷ giá kiểm thử.
-- 28/11 nghiệm thu tỷ giá thật, lịch cập nhật và hai lô liên tiếp.
-- 05/12 tổng duyệt tài liệu, demo và vấn đáp.
-- 08/12 nộp bài theo hạn chính thức được lớp xác nhận.
+Hạn nộp: **16/12/2026 (thứ Tư)**. Lịch cập nhật ngày 01/12/2026:
 
-Chi tiết task theo file Product Backlog/Tasks trong outputs. Trạng thái hoàn thành ở bảng kế hoạch phản ánh xác nhận của người dùng, chưa phải kết quả kiểm tra mã nguồn trong tài liệu này.
+| Mốc | Ngày | Nội dung |
+|---|---|---|
+| M0 Chốt hợp đồng | 02/12 (T4) | Chốt hợp đồng dữ liệu và `PUBLISHED_COLUMNS`. A giao dữ liệu giả `data/fixtures/accepted_sample.csv` để C và D làm trước |
+| M1 Chạy riêng từng khối | 05/12 (T7) | Mỗi thành phần chạy được riêng với dữ liệu mẫu |
+| M2 Chạy đầu-cuối | 10/12 (T5) | Luồng đầu cuối với dữ liệu nhỏ: producer → Kafka → Spark → HDFS → snapshot → Power BI |
+| M3 Đủ tính năng | 12/12 (T7) | Nghiệm thu tỷ giá thật, lịch cập nhật, hai lô liên tiếp, phân tích (*), đối soát |
+| M4 Tổng duyệt | 14/12 (T2) | Tổng duyệt tài liệu, demo và vấn đáp. Một thành viên khác chạy lại theo README |
+| Dự phòng | 15/12 (T3) | Chỉ sửa lỗi phát hiện ở M4 |
+| Nộp bài | 16/12 (T4) | Nộp Moodle |
+
+Bắt đầu song song: A làm Spark trên dữ liệu mẫu, B làm producer và tỷ giá, C dựng mô hình và D dựng snapshot trên dữ liệu giả của A.
+
+Chi tiết task, hạn từng việc và các quyết định đã chốt nằm trong [tasks/TASKS.md](tasks/TASKS.md) và file task riêng của từng người trong [tasks/](tasks/). Trạng thái hoàn thành do từng thành viên cập nhật trong file của mình.
 
 ## 16. Quy trình làm việc nhóm
 
@@ -465,18 +499,18 @@ Một task hoàn thành khi chạy được qua đầu vào bình thường, có
 
 | Điểm cần chốt | Người xử lý | Ảnh hưởng |
 |---|---|---|
-| CSV thật và ý nghĩa Amount âm, Errors?, Card | A, B | Phân loại và schema |
+| CSV thật và ý nghĩa Amount âm, Errors?, Card. Đã chốt quy tắc ở M0, B1 còn xác nhận trên CSV thật | A, B | Phân loại và schema |
 | Power BI Desktop kết nối WebHDFS (hostname DataNode, cổng) | C, D | Nghiệm thu báo cáo |
 | Phiên bản công nghệ, cấu hình máy và cách chạy | D | Tái lập môi trường |
 | Phạm vi và cách demo phần (*) | A | Audit dữ liệu và báo cáo nâng cao |
-| Chính sách tỷ giá cuối tuần | A, B | Khả năng đối soát |
-| Danh sách cột bắt buộc khi nguồn thiếu city | A, C | Chất lượng dữ liệu |
-| Hạn nộp chính thức | A | Mốc bàn giao |
+| ~~Chính sách tỷ giá cuối tuần~~ Đã chốt M0: dùng tỷ giá gần nhất | A, B | Khả năng đối soát |
+| ~~Danh sách cột bắt buộc khi nguồn thiếu city~~ Đã chốt M0: city trống vẫn accepted | A, C | Chất lượng dữ liệu |
 
 ## 18. Nguồn và căn cứ
 
 - Đề thực hành CSC17106, HD10, trang 1–2, file “TH #9  #10- CSC17106 – XLDLTT - Kafka - PySpark Streaming - Hadoop - Power BI - Air Flow.pdf” do người dùng cung cấp.
 - Các quyết định nhóm chốt ngày 08/11/2026 về tỷ giá tại thời điểm đọc, USD, Vietcombank và nhóm bốn người.
 - Quyết định ngày 01/12/2026: bỏ OneDrive, Power BI Desktop đọc trực tiếp HDFS.
+- Quyết định ngày 01/12/2026: hạn nộp chính thức là 16/12/2026, lịch mốc cập nhật ở mục 15.
 - Các hợp đồng, tên trường, đường dẫn, chính sách retry, snapshot và lịch giờ cụ thể là đề xuất thiết kế của tài liệu, cần rà soát cùng nhóm khi triển khai.
 
