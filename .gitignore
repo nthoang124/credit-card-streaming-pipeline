@@ -1,0 +1,35 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.ruff_cache/
+
+# Bí mật / cấu hình máy
+.env
+!.env.example
+
+# Dữ liệu runtime
+data/raw/
+data/*.csv
+!data/samples/
+checkpoints/
+spark-warehouse/
+metastore_db/
+derby.log
+logs/
+airflow/logs/
+airflow/*.db
+outputs/runtime/
+
+# Docker volumes cục bộ
+volumes/
+
+# IDE / OS
+.vscode/
+.idea/
+.DS_Store
+*:Zone.Identifier
+
+# Power BI: file tạm
+~$*.pbix
