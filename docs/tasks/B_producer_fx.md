@@ -22,7 +22,7 @@ Kế hoạch chung: [TASKS.md](TASKS.md) · Nhánh git: `feat/producer-fx`
 
 | ID | Việc | Hạn | Phụ thuộc | Xong khi | Trạng thái |
 |---|---|---|---|---|---|
-| B1 | Kiểm tra CSV thật: số dòng, Amount âm, Errors?, city trống, ý nghĩa Card. Báo cho A trước M0 | 02/12 | – | Có ghi chú số liệu gửi A | ⬜ |
+| B1 | Kiểm tra CSV thật: số dòng, Amount âm, Errors?, city trống, ý nghĩa Card. Báo cho A trước M0 | 02/12 | – | Có ghi chú số liệu gửi A | 🟨 |
 | B2 | `src/producer/main.py`: đọc CSV từng dòng → JSON theo `EVENT_FIELDS`, nghỉ ngẫu nhiên 1–5 giây, key `user_id_card_id`, `event_id` xác định. Chỉ chuẩn hóa định dạng, **không** kiểm tra nghiệp vụ (DATA_CONTRACT mục 4) | 03/12 | A1 | Console consumer thấy message đúng schema. Dòng có ngày/tiền sai vẫn được gửi | ✅ |
 | B3 | `src/exchange_rate/api.py` + `service.py`: lấy USD mua chuyển khoản từ XML Vietcombank, ghi `reference/fx_rates/fx_date=.../rate.json`, đã có thì không ghi lại | 03/12 | – | `make fx` tạo file trên HDFS | ⬜ |
 | B4 | `src/exchange_rate/scraper.py`: dự phòng scraping khi API lỗi | 05/12 | B3 | Đổi `FX_API_URL` sai thì vẫn lấy được tỷ giá qua scraping | ⬜ |
@@ -37,6 +37,7 @@ Kế hoạch chung: [TASKS.md](TASKS.md) · Nhánh git: `feat/producer-fx`
 
 ```bash
 docker compose up -d --build                                            # make up
+docker compose run --rm tools python scripts/inspect_csv.py             # kiểm tra CSV nguồn (B1)
 docker compose run --rm tools python -m producer.main                   # make produce
 docker compose run --rm -e PRODUCER_MAX_ROWS=10 tools python -m producer.main   # PRODUCER_MAX_ROWS=10 make produce
 docker compose run --rm tools python -m exchange_rate.service           # make fx
