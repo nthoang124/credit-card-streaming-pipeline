@@ -23,7 +23,7 @@ package = false
 default-groups = ["dev"]
 
 [tool.pytest.ini_options]
-pythonpath = ["src"]
+pythonpath = ["src", "."]  # "." để test import được scripts/
 testpaths = ["tests"]
 
 [tool.ruff]
@@ -33,3 +33,6 @@ src = ["src", "dags", "tests"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "B", "UP"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["scripts"]
