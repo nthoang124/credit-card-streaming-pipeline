@@ -1,17 +1,13 @@
 from __future__ import annotations
 
-import sys
 from pathlib import Path
 
 import pytest
 
+from common.schemas import SOURCE_COLUMNS
+from scripts.inspect_csv import inspect_csv_file
+
 ROOT_DIR = Path(__file__).resolve().parents[1]
-if str(ROOT_DIR) not in sys.path:
-    sys.path.insert(0, str(ROOT_DIR))
-
-from scripts.inspect_csv import inspect_csv_file  # noqa: E402
-
-from common.schemas import SOURCE_COLUMNS  # noqa: E402
 
 
 def test_inspect_sample_csv() -> None:
@@ -61,3 +57,49 @@ def test_inspect_csv_rejects_bad_header(tmp_path: Path) -> None:
 
     with pytest.raises(ValueError, match="Header không khớp"):
         inspect_csv_file(csv_file)
+
+
+def _write_rows(path: Path, data_rows: list[str], *, bom: bool = False) -> Path:
+    text = "\n".join([",".join(SOURCE_COLUMNS), *data_rows]) + "\n"
+    path.write_text(("\ufeff" if bom else "") + text, encoding="utf-8")
+    return path
+
+
+def _row(time: str = "08:30", amount: str = "$10.00", day: str = "15", fraud: str = "No") -> str:
+    return f"0,1,2020,1,{day},{time},{amount},Swipe,123,Boston,MA,02110.0,5541,,{fraud}"
+
+
+def test_inspect_csv_matches_producer_normalization(tmp_path: Path) -> None:
+    # Spark nhận giá trị đã qua producer, nên script phải phân loại trên giá trị đó
+    csv_file = _write_rows(
+        tmp_path / "norm.csv",
+        [
+            _row(time="6:21"),  # producer đổi thành 06:21:00 -> hợp lệ
+            _row(amount="$1e3"),  # producer gửi nguyên văn -> INVALID_AMOUNT
+            _row(amount="NaN"),  # không được làm script crash
+            _row(day="30", time="08:30").replace("2020,1,", "2020,2,"),  # 2020-02-30
+            _row(time="25:99"),
+            _row(fraud="Maybe"),
+        ],
+    )
+
+    summary = inspect_csv_file(csv_file)
+
+    assert summary.spark_expected == {
+        "ACCEPTED": 1,
+        "FRAUD": 0,
+        "SOURCE_ERROR": 0,
+        "INVALID_SCHEMA": 1,
+        "INVALID_DATE": 2,
+        "INVALID_AMOUNT": 2,
+    }
+
+
+def test_inspect_csv_accepts_utf8_bom(tmp_path: Path) -> None:
+    csv_file = _write_rows(tmp_path / "bom.csv", [_row()], bom=True)
+    assert inspect_csv_file(csv_file).total_rows == 1
+
+
+def test_inspect_csv_source_file_id_matches_producer() -> None:
+    sample_path = ROOT_DIR / "data" / "samples" / "transactions_sample.csv"
+    assert inspect_csv_file(sample_path).source_file_id == "b8919c67ab24ebae"

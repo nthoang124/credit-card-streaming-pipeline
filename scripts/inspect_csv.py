@@ -1,7 +1,7 @@
 """Kiểm tra và thống kê chi tiết file CSV giao dịch nguồn (Task B1 / hỗ trợ đối soát B9).
 
-    docker compose run --rm tools python scripts/inspect_csv.py
-    docker compose run --rm tools python scripts/inspect_csv.py <duong_dan_csv>
+docker compose run --rm tools python scripts/inspect_csv.py
+docker compose run --rm tools python scripts/inspect_csv.py <duong_dan_csv>
 """
 
 from __future__ import annotations
@@ -9,16 +9,23 @@ from __future__ import annotations
 import argparse
 import csv
 import datetime as dt
-import hashlib
 import json
+import re
 import sys
 from collections import Counter
 from dataclasses import asdict, dataclass
-from decimal import Decimal, InvalidOperation
+from decimal import Decimal
 from pathlib import Path
 
 from common.config import settings
 from common.schemas import SOURCE_COLUMNS
+from producer.main import (
+    compute_source_file_id,
+    normalize_amount,
+    normalize_date,
+    normalize_is_fraud,
+    normalize_time,
+)
 
 
 @dataclass(frozen=True)
@@ -63,21 +70,40 @@ class CsvAuditSummary:
     accepted_amount_usd: str
 
 
-def _is_valid_time(raw_time: str) -> bool:
-    parts = raw_time.strip().split(":")
-    if len(parts) not in (2, 3) or any(not p.isdigit() or len(p) != 2 for p in parts):
+# Các hàm dưới đây kiểm tra giá trị SAU KHI producer chuẩn hóa (đúng những gì Spark nhận),
+# không kiểm tra chuỗi CSV gốc, để số dự kiến khớp với phân loại thật ở Spark.
+_EVENT_TIME_RE = re.compile(r"(\d{2}):(\d{2}):(\d{2})")
+_EVENT_AMOUNT_RE = re.compile(r"-?\d+(\.\d+)?")
+
+
+def _parse_event_date(value: str | None) -> dt.date | None:
+    if value is None:
+        return None
+    try:
+        return dt.date.fromisoformat(value)
+    except ValueError:
+        return None
+
+
+def _is_valid_event_time(value: str | None) -> bool:
+    match = _EVENT_TIME_RE.fullmatch(value or "")
+    if match is None:
         return False
-    hour = int(parts[0])
-    minute = int(parts[1])
-    second = int(parts[2]) if len(parts) == 3 else 0
-    return 0 <= hour <= 23 and 0 <= minute <= 59 and 0 <= second <= 59
+    hour, minute, second = (int(g) for g in match.groups())
+    return hour <= 23 and minute <= 59 and second <= 59
+
+
+def _parse_event_amount(value: str | None) -> Decimal | None:
+    if value is None or not _EVENT_AMOUNT_RE.fullmatch(value):
+        return None
+    return Decimal(value)
 
 
 def inspect_csv_file(csv_path: Path) -> CsvAuditSummary:
     if not csv_path.is_file():
         raise FileNotFoundError(f"Không tìm thấy file CSV: {csv_path}")
 
-    source_file_id = hashlib.sha256(csv_path.read_bytes()).hexdigest()[:16]
+    source_file_id = compute_source_file_id(csv_path)
 
     total_rows = 0
     bad_column_rows: list[tuple[int, int]] = []
@@ -117,7 +143,8 @@ def inspect_csv_file(csv_path: Path) -> CsvAuditSummary:
     spark_expected: Counter[str] = Counter()
     accepted_amount_usd = Decimal("0.00")
 
-    with csv_path.open(mode="r", encoding="utf-8", newline="") as handle:
+    # utf-8-sig giống producer: bỏ BOM nếu CSV được lưu từ Excel
+    with csv_path.open(mode="r", encoding="utf-8-sig", newline="") as handle:
         reader = csv.reader(handle)
         try:
             header = next(reader)
@@ -198,21 +225,21 @@ def inspect_csv_file(csv_path: Path) -> CsvAuditSummary:
                 time_label = "other"
             time_formats[time_label] += 1
 
-            parsed_date: dt.date | None = None
-            try:
-                parsed_date = dt.date(int(year), int(month), int(day))
+            # Chuẩn hóa đúng như producer rồi mới kiểm tra
+            event_date = normalize_date(year, month, day)
+            event_time = normalize_time(tx_time)
+            event_amount = normalize_amount(amount_raw)
+            event_is_fraud = normalize_is_fraud(is_fraud)
+
+            parsed_date = _parse_event_date(event_date)
+            if parsed_date is not None:
                 dates.append(parsed_date)
-            except ValueError:
-                parsed_date = None
 
             if "," in amount_raw:
                 comma_amount_rows += 1
-            parsed_amount: Decimal | None = None
-            try:
-                parsed_amount = Decimal(amount_raw.replace("$", "").replace(",", ""))
+            parsed_amount = _parse_event_amount(event_amount)
+            if parsed_amount is not None:
                 valid_amounts.append(parsed_amount)
-            except InvalidOperation:
-                parsed_amount = None
 
             if parsed_amount is not None:
                 if parsed_amount == 0:
@@ -229,21 +256,20 @@ def inspect_csv_file(csv_path: Path) -> CsvAuditSummary:
                     else:
                         negative_accepted_rows += 1
 
-            # Mô phỏng thứ tự phân loại của Spark theo DATA_CONTRACT mục 4
+            # Mô phỏng thứ tự phân loại của Spark theo DATA_CONTRACT mục 4.
+            # INVALID_SCHEMA: trường bắt buộc (không null, mục 3.2) bị null sau chuẩn hóa.
             schema_invalid = (
                 not user
                 or not card
                 or not merchant_name
-                or not year
-                or not month
-                or not day
-                or not tx_time
-                or not amount_raw
-                or is_fraud not in ("Yes", "No")
+                or event_date is None
+                or event_time is None
+                or event_amount is None
+                or event_is_fraud is None
             )
             if schema_invalid:
                 spark_expected["INVALID_SCHEMA"] += 1
-            elif parsed_date is None or not _is_valid_time(tx_time):
+            elif parsed_date is None or not _is_valid_event_time(event_time):
                 spark_expected["INVALID_DATE"] += 1
             elif parsed_amount is None:
                 spark_expected["INVALID_AMOUNT"] += 1
@@ -357,6 +383,14 @@ def _print_report(s: CsvAuditSummary) -> None:
     for status, count in s.spark_expected.items():
         print(f"  {status:<16}: {count:,}")
     print(f"  Tổng USD accepted: {s.accepted_amount_usd}")
+    # Bất biến 4 (DATA_CONTRACT mục 5): dòng đọc = sự kiện gửi Kafka + dòng lỗi trong log producer
+    classified = sum(s.spark_expected.values())
+    bad = len(s.bad_column_rows)
+    status = "KHỚP" if classified + bad == s.total_rows else "LỆCH"
+    print(
+        f"  Đối soát: {s.total_rows:,} dòng = {classified:,} sự kiện"
+        f" + {bad} dòng sai cột -> {status}"
+    )
 
 
 def main(argv: list[str] | None = None) -> int:
