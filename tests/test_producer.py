@@ -14,8 +14,12 @@ from producer.main import (
     build_event,
     compute_source_file_id,
     make_event_id,
+    normalize_amount,
     run_producer,
 )
+
+FIXED_NOW = datetime(2026, 12, 3, 11, 0, 0, tzinfo=ZoneInfo("Asia/Ho_Chi_Minh"))
+GOOD_ROW = "0,1,2020,2,29,08:05,$10.00,Swipe,-727612092139916043,Boston,MA,02110.0,5541,,No"
 
 
 class DummyKafkaProducer:
@@ -62,8 +66,9 @@ def test_sample_row_1_matches_data_contract() -> None:
 
     assert list(event.keys()) == list(EVENT_FIELDS.keys())
     assert event["schema_version"] == 1
+    # Giá trị ví dụ trong DATA_CONTRACT.md mục 3.2: đổi công thức event_id thì phải sửa cả tài liệu
+    assert event["event_id"] == "962c86b03e0fdbe7e082c9f8"
     assert event["event_id"] == make_event_id(run_id, source_file_id, 1)
-    assert len(event["event_id"]) == 24
     assert event["read_at"] == "2026-12-01T12:24:20+07:00"
     assert event["fx_date"] == "2026-12-01"
     assert event["transaction_date"] == "2002-09-01"
@@ -156,3 +161,137 @@ def test_run_producer_stops_on_invalid_header(tmp_path: Path) -> None:
         run_producer(cfg, producer_factory=_factory)
 
     assert created == []
+
+
+def _write_csv(path: Path, data_rows: list[str], *, bom: bool = False) -> Path:
+    text = "\n".join([",".join(SOURCE_COLUMNS), *data_rows]) + "\n"
+    path.write_text(("﻿" if bom else "") + text, encoding="utf-8")
+    return path
+
+
+def _cfg(csv_file: Path, **overrides: Any) -> Settings:
+    base: dict[str, Any] = {
+        "csv_path": str(csv_file),
+        "run_id": "run_test",
+        "producer_min_delay_s": 0.0,
+        "producer_max_delay_s": 0.0,
+    }
+    base.update(overrides)
+    return Settings(**base)
+
+
+def _run(cfg: Settings, factory: Any = DummyKafkaProducer, sleep_fn: Any = None):
+    return run_producer(
+        cfg,
+        producer_factory=factory,
+        sleep_fn=sleep_fn or (lambda _s: None),
+        now_fn=lambda _tz: FIXED_NOW,
+    )
+
+
+@pytest.mark.parametrize(
+    ("raw", "expected"),
+    [
+        ("$134.09", "134.09"),
+        ("$1,234.5", "1234.50"),
+        ("$-99.00", "-99.00"),
+        ("-$5", "-5.00"),
+        ("$0", "0.00"),
+        ("", None),
+        # Không chuẩn hóa được -> gửi nguyên văn để Spark gán INVALID_AMOUNT
+        ("$abc", "$abc"),
+        ("$1e3", "$1e3"),
+        ("$1_000", "$1_000"),
+        ("NaN", "NaN"),
+        ("$", "$"),
+    ],
+)
+def test_normalize_amount(raw: str, expected: str | None) -> None:
+    assert normalize_amount(raw) == expected
+
+
+def test_run_producer_accepts_utf8_bom_header(tmp_path: Path) -> None:
+    csv_file = _write_csv(tmp_path / "bom.csv", [GOOD_ROW], bom=True)
+    stats = _run(_cfg(csv_file))
+    assert stats.events_sent == 1
+
+
+def test_run_producer_logs_blank_row_as_skipped(
+    tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    csv_file = _write_csv(tmp_path / "blank.csv", [GOOD_ROW, "", GOOD_ROW])
+    stats = _run(_cfg(csv_file))
+    assert (stats.rows_read, stats.events_sent, stats.rows_skipped) == (3, 2, 1)
+    assert "dòng trống" in caplog.text
+    assert "row=2" in caplog.text
+
+
+def test_run_producer_respects_max_rows(tmp_path: Path) -> None:
+    csv_file = _write_csv(tmp_path / "many.csv", [GOOD_ROW] * 5)
+    stats = _run(_cfg(csv_file, producer_max_rows=2))
+    assert stats.events_sent == 2
+    assert stats.rows_read == 2
+
+
+def test_run_producer_rejects_min_delay_above_max(tmp_path: Path) -> None:
+    csv_file = _write_csv(tmp_path / "tx.csv", [GOOD_ROW])
+    with pytest.raises(ValueError, match="PRODUCER_MIN_DELAY_S"):
+        _run(_cfg(csv_file, producer_min_delay_s=5.0, producer_max_delay_s=1.0))
+
+
+def test_run_producer_retries_produce_on_buffer_error(tmp_path: Path) -> None:
+    class FullOnceProducer(DummyKafkaProducer):
+        def __init__(self, conf: dict[str, Any]) -> None:
+            super().__init__(conf)
+            self.polls = 0
+            self.full = True
+
+        def produce(self, topic: str, key: bytes, value: bytes, on_delivery: Any = None) -> None:
+            if self.full:
+                self.full = False
+                raise BufferError("queue full")
+            super().produce(topic, key, value, on_delivery)
+
+        def poll(self, timeout: float) -> int:
+            self.polls += 1
+            return 0
+
+    created: list[FullOnceProducer] = []
+
+    def factory(conf: dict[str, Any]) -> FullOnceProducer:
+        created.append(FullOnceProducer(conf))
+        return created[0]
+
+    csv_file = _write_csv(tmp_path / "tx.csv", [GOOD_ROW])
+    stats = _run(_cfg(csv_file), factory=factory)
+    assert stats.events_sent == 1
+    assert len(created[0].messages) == 1
+
+
+def test_run_producer_raises_when_delivery_fails(tmp_path: Path) -> None:
+    class FakeMsg:
+        def topic(self) -> str:
+            return "credit_card.transactions.v1"
+
+        def key(self) -> bytes:
+            return b"0_1"
+
+    class FailingProducer(DummyKafkaProducer):
+        def produce(self, topic: str, key: bytes, value: bytes, on_delivery: Any = None) -> None:
+            super().produce(topic, key, value, on_delivery)
+            on_delivery("broker down", FakeMsg())
+
+    csv_file = _write_csv(tmp_path / "tx.csv", [GOOD_ROW])
+    with pytest.raises(RuntimeError, match="1 message gửi lỗi"):
+        _run(_cfg(csv_file), factory=FailingProducer)
+
+
+def test_run_producer_marks_interrupted_on_ctrl_c(tmp_path: Path) -> None:
+    def interrupt(_s: float) -> None:
+        raise KeyboardInterrupt
+
+    csv_file = _write_csv(tmp_path / "tx.csv", [GOOD_ROW, GOOD_ROW, GOOD_ROW])
+    cfg = _cfg(csv_file, producer_min_delay_s=1.0, producer_max_delay_s=1.0)
+    stats = _run(cfg, sleep_fn=interrupt)
+    assert stats.interrupted is True
+    assert stats.events_sent == 1

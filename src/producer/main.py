@@ -11,6 +11,7 @@ import hashlib
 import json
 import logging
 import random
+import re
 import sys
 import time
 import uuid
@@ -29,6 +30,8 @@ from common.schemas import EVENT_FIELDS, SCHEMA_VERSION, SOURCE_COLUMNS
 
 logger = logging.getLogger("producer")
 
+_PLAIN_DECIMAL_RE = re.compile(r"[+-]?(\d+(\.\d*)?|\.\d+)")
+
 
 @dataclass(frozen=True)
 class ProducerStats:
@@ -37,6 +40,7 @@ class ProducerStats:
     rows_read: int
     events_sent: int
     rows_skipped: int
+    interrupted: bool = False
 
 
 def compute_source_file_id(csv_path: Path) -> str:
@@ -104,13 +108,12 @@ def normalize_amount(raw: str) -> str | None:
     if val == "":
         return None
     cleaned = val.replace("$", "").replace(",", "").strip()
-    if cleaned == "":
+    # Chỉ nhận dạng thập phân thường; Decimal còn nhận '1e3', '1_000', 'NaN' nên phải chặn trước.
+    if not _PLAIN_DECIMAL_RE.fullmatch(cleaned):
         return val
     try:
         dec = Decimal(cleaned)
-    except InvalidOperation:
-        return val
-    if not dec.is_finite():
+    except InvalidOperation:  # pragma: no cover - regex đã lọc
         return val
     if dec == 0:
         return "0.00"
@@ -236,7 +239,8 @@ def run_producer(
             logger.error("Gửi Kafka thất bại: %s", err_text)
             delivery_errors.append(err_text)
 
-    with csv_path.open(mode="r", encoding="utf-8", newline="") as handle:
+    # utf-8-sig: CSV lưu từ Excel có BOM ở đầu, nếu không bỏ thì header thành '﻿User'.
+    with csv_path.open(mode="r", encoding="utf-8-sig", newline="") as handle:
         reader = csv.reader(handle)
         try:
             header = next(reader)
@@ -261,6 +265,8 @@ def run_producer(
         rows_read = 0
         events_sent = 0
         rows_skipped = 0
+        interrupted = False
+        last_row_num = 0
 
         try:
             for row_num, row in enumerate(reader, start=1):
@@ -268,10 +274,13 @@ def run_producer(
                     break
 
                 rows_read += 1
+                last_row_num = row_num
                 if len(row) != expected_cols:
                     rows_skipped += 1
+                    reason = "dòng trống" if not row else "sai số cột"
                     logger.warning(
-                        "Bỏ qua dòng sai số cột: run_id=%s row=%d got_cols=%d expected_cols=%d",
+                        "Bỏ qua dòng %s: run_id=%s row=%d got_cols=%d expected_cols=%d",
+                        reason,
                         run_id,
                         row_num,
                         len(row),
@@ -320,7 +329,13 @@ def run_producer(
                     event["fx_date"],
                 )
         except KeyboardInterrupt:
-            logger.info("Nhận tín hiệu dừng (Ctrl+C), đang flush các message còn lại...")
+            interrupted = True
+            logger.warning(
+                "Nhận Ctrl+C, dừng giữa chừng sau dòng %d (run_id=%s). "
+                "Đang flush các message còn lại...",
+                last_row_num,
+                run_id,
+            )
         finally:
             remaining = kafka_producer.flush(15.0)
             if remaining > 0:
@@ -332,7 +347,8 @@ def run_producer(
         )
 
     logger.info(
-        "Hoàn tất producer: run_id=%s rows_read=%d events_sent=%d rows_skipped=%d",
+        "%s producer: run_id=%s rows_read=%d events_sent=%d rows_skipped=%d",
+        "Dừng giữa chừng" if interrupted else "Hoàn tất",
         run_id,
         rows_read,
         events_sent,
@@ -344,6 +360,7 @@ def run_producer(
         rows_read=rows_read,
         events_sent=events_sent,
         rows_skipped=rows_skipped,
+        interrupted=interrupted,
     )
 
 
@@ -353,11 +370,12 @@ def main() -> int:
         format="%(asctime)s %(levelname)s [%(name)s] %(message)s",
     )
     try:
-        run_producer()
+        stats = run_producer()
     except Exception as exc:  # noqa: BLE001
         logger.error("Producer dừng do lỗi: %s", exc)
         return 1
-    return 0
+    # 130 = mã quy ước khi bị Ctrl+C, để Makefile/Airflow không coi là đã phát hết file.
+    return 130 if stats.interrupted else 0
 
 
 if __name__ == "__main__":
