@@ -122,6 +122,18 @@ Cần kiểm tra CSV thật để xác nhận quy ước dấu phân cách Amoun
 
 Đã chốt ở M0 (01/12/2026, chi tiết ở DATA_CONTRACT.md mục 6): Amount âm là hoàn tiền, được chấp nhận và giữ số âm. Trường Errors? có nội dung được đưa vào nhóm giao dịch lỗi, không cộng doanh thu. Merchant City trống vẫn được chấp nhận. Đây là quy tắc bổ sung của nhóm vì đề chỉ nêu rõ việc loại fraud.
 
+#### Kết quả rà soát A1 trên CSV của User 0
+
+File `User0_credit_card_transactions (1).csv` do trưởng nhóm cung cấp có 19.963 dòng. Header khớp `SOURCE_COLUMNS`. Các dòng đều có đúng số cột, tiền đọc được dưới dạng số thập phân và ngày giờ đọc được.
+
+| Hạng mục | Quan sát | Áp dụng M0 |
+|---|---|---|
+| Số tiền âm | 650 dòng, trong đó 642 dòng có nhãn `No` và ô lỗi trống | Giữ dấu âm. Cách diễn giải là hoàn tiền theo M0. CSV chỉ cho thấy dấu tiền và trạng thái, nên cần từ điển dữ liệu nếu muốn xác nhận ý nghĩa nghiệp vụ. |
+| Lỗi nguồn | 574 dòng có `Errors?` khác rỗng, tất cả có nhãn `No`. Phổ biến nhất là `Insufficient Balance` (469 dòng). Hai dòng có nhiều lỗi ngăn bằng dấu phẩy. | Ô lỗi trống thành `null`. Giữ nguyên chuỗi lỗi trong trường `errors` và phân loại theo thứ tự trong DATA_CONTRACT.md. |
+| Fraud | 27 dòng có nhãn `Yes`, tất cả có ô lỗi trống | Dùng fixture riêng để kiểm tra trường hợp vừa fraud vừa có lỗi. |
+| Thành phố | 1.317 dòng có `ONLINE` và đều để trống bang, ZIP. Có 0 dòng thành phố trống. | Giữ `ONLINE`. Quy tắc chấp nhận thành phố trống đã chốt ở M0 và cần kiểm tra bằng fixture. |
+| User và Card | Một `User` có năm giá trị `Card` từ `0` đến `4` | Giữ dạng chuỗi và dùng cặp `user_id`, `card_id` làm định danh theo hợp đồng. File một người dùng chưa xác định được phạm vi duy nhất của `Card` giữa nhiều người. |
+
 ## 6. Hợp đồng Producer → Kafka
 
 ### Topic và cách phát
@@ -203,7 +215,8 @@ Spark kiểm tra schema, phân loại fraud và lỗi dữ liệu, chuẩn hóa 
 | transaction_time | string HH:mm:ss | Có |
 | read_at, processed_at | timestamp | Có |
 | fx_date | date ISO | Có |
-| merchant_name, merchant_city | string | Có |
+| merchant_name | string | Có |
+| merchant_city | string hoặc null | Khi nguồn có |
 | merchant_state, zip, mcc, use_chip | string | Khi nguồn có |
 | amount_usd | decimal(20,2) | Có |
 | fx_rate | decimal(20,6) | Có |
@@ -499,7 +512,7 @@ Một task hoàn thành khi chạy được qua đầu vào bình thường, có
 
 | Điểm cần chốt | Người xử lý | Ảnh hưởng |
 |---|---|---|
-| CSV thật và ý nghĩa Amount âm, Errors?, Card. Đã chốt quy tắc ở M0, B1 còn xác nhận trên CSV thật | A, B | Phân loại và schema |
+| Rà soát CSV User 0 đã ghi ở mục 5. Đối chiếu ý nghĩa Amount âm và phạm vi mã Card với tài liệu nguồn nếu có | A, B | Phân loại và schema |
 | Power BI Desktop kết nối WebHDFS (hostname DataNode, cổng) | C, D | Nghiệm thu báo cáo |
 | Phiên bản công nghệ, cấu hình máy và cách chạy | D | Tái lập môi trường |
 | Phạm vi và cách demo phần (*) | A | Audit dữ liệu và báo cáo nâng cao |
