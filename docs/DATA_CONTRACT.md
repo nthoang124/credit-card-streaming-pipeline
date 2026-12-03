@@ -115,7 +115,7 @@ Ví dụ (dòng 1 của file mẫu):
 ```json
 {
   "schema_version": 1,
-  "event_id": "ab3f4e76169e8caf6a0b5f07",
+  "event_id": "962c86b03e0fdbe7e082c9f8",
   "run_id": "run_20261201_052420_54627d",
   "source_file_id": "b8919c67ab24ebae",
   "source_row_number": 1,

@@ -23,7 +23,7 @@ Kế hoạch chung: [TASKS.md](TASKS.md) · Nhánh git: `feat/producer-fx`
 | ID | Việc | Hạn | Phụ thuộc | Xong khi | Trạng thái |
 |---|---|---|---|---|---|
 | B1 | Kiểm tra CSV thật: số dòng, Amount âm, Errors?, city trống, ý nghĩa Card. Báo cho A trước M0 | 02/12 | – | Có ghi chú số liệu gửi A | ⬜ |
-| B2 | `src/producer/main.py`: đọc CSV từng dòng → JSON theo `EVENT_FIELDS`, nghỉ ngẫu nhiên 1–5 giây, key `user_id_card_id`, `event_id` xác định. Chỉ chuẩn hóa định dạng, **không** kiểm tra nghiệp vụ (DATA_CONTRACT mục 4) | 03/12 | A1 | Console consumer thấy message đúng schema. Dòng có ngày/tiền sai vẫn được gửi | ⬜ |
+| B2 | `src/producer/main.py`: đọc CSV từng dòng → JSON theo `EVENT_FIELDS`, nghỉ ngẫu nhiên 1–5 giây, key `user_id_card_id`, `event_id` xác định. Chỉ chuẩn hóa định dạng, **không** kiểm tra nghiệp vụ (DATA_CONTRACT mục 4) | 03/12 | A1 | Console consumer thấy message đúng schema. Dòng có ngày/tiền sai vẫn được gửi | ✅ |
 | B3 | `src/exchange_rate/api.py` + `service.py`: lấy USD mua chuyển khoản từ XML Vietcombank, ghi `reference/fx_rates/fx_date=.../rate.json`, đã có thì không ghi lại | 03/12 | – | `make fx` tạo file trên HDFS | ⬜ |
 | B4 | `src/exchange_rate/scraper.py`: dự phòng scraping khi API lỗi | 05/12 | B3 | Đổi `FX_API_URL` sai thì vẫn lấy được tỷ giá qua scraping | ⬜ |
 | B5 | Producer: retry khi gửi lỗi (giữ nguyên `event_id`), ghi log dòng không đọc được (sai số cột), `RUN_ID` cấu hình được | 07/12 | B2 | Dòng sai số cột có trong log kèm số dòng và lý do | ⬜ |
