@@ -1,9 +1,9 @@
-"""Đọc giao dịch từ Kafka và hiển thị sự kiện đã parse trên console."""
+"""Đọc giao dịch từ Kafka và hiển thị kết quả phân loại trên console."""
 
 from pyspark.sql import SparkSession, functions as F
 
 from common.config import settings
-from common.schemas import event_spark_schema
+from streaming.classification import classify_messages
 
 
 def main() -> None:
@@ -16,9 +16,7 @@ def main() -> None:
             .option("startingOffsets", "latest")
             .load()
         )
-        events = messages.select(
-            F.from_json(F.col("value").cast("string"), event_spark_schema()).alias("event")
-        ).select("event.*")
+        events = classify_messages(messages.select(F.col("value").cast("string").alias("raw_value")))
 
         query = (
             events.writeStream.format("console")
