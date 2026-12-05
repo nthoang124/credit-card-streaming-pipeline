@@ -16,9 +16,18 @@ def main() -> None:
             .option("startingOffsets", "latest")
             .load()
         )
-        events = messages.select(
-            F.from_json(F.col("value").cast("string"), event_spark_schema()).alias("event")
-        ).select("event.*")
+        # Giữ chuỗi gốc (cho nhánh rejected) và vị trí trong Kafka (để truy vết message)
+        raw = messages.select(
+            F.col("value").cast("string").alias("raw_value"),
+            F.col("partition").alias("kafka_partition"),
+            F.col("offset").alias("kafka_offset"),
+        )
+        events = raw.select(
+            F.from_json(F.col("raw_value"), event_spark_schema()).alias("event"),
+            "raw_value",
+            "kafka_partition",
+            "kafka_offset",
+        ).select("event.*", "raw_value", "kafka_partition", "kafka_offset")
 
         query = (
             events.writeStream.format("console")
