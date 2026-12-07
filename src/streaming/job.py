@@ -1,9 +1,24 @@
-"""Đọc giao dịch từ Kafka và hiển thị sự kiện đã parse trên console."""
+"""Đọc giao dịch từ Kafka và hiển thị kết quả phân loại trên console."""
 
-from pyspark.sql import SparkSession, functions as F
+from pyspark.sql import DataFrame, SparkSession, functions as F
 
 from common.config import settings
-from common.schemas import event_spark_schema
+from streaming.classification import classify_messages
+from streaming.exchange_rate import enrich_accepted, read_fx_rates
+
+
+def show_batch(batch: DataFrame, batch_id: int) -> None:
+    accepted = batch.where(F.col("status") == "ACCEPTED")
+    if accepted.isEmpty():
+        results = batch
+    else:
+        rates = read_fx_rates(batch.sparkSession, settings.hdfs_path("reference", "fx_rates"))
+        converted = enrich_accepted(accepted, rates)
+        results = converted.unionByName(
+            batch.where(F.col("status") != "ACCEPTED"), allowMissingColumns=True
+        )
+    print(f"Batch: {batch_id}")
+    results.show(truncate=False)
 
 
 def main() -> None:
@@ -16,24 +31,17 @@ def main() -> None:
             .option("startingOffsets", "latest")
             .load()
         )
-        # Giữ chuỗi gốc (cho nhánh rejected) và vị trí trong Kafka (để truy vết message)
         raw = messages.select(
             F.col("value").cast("string").alias("raw_value"),
             F.col("partition").alias("kafka_partition"),
             F.col("offset").alias("kafka_offset"),
         )
-        events = raw.select(
-            F.from_json(F.col("raw_value"), event_spark_schema()).alias("event"),
-            "raw_value",
-            "kafka_partition",
-            "kafka_offset",
-        ).select("event.*", "raw_value", "kafka_partition", "kafka_offset")
+        events = classify_messages(raw)
 
         query = (
-            events.writeStream.format("console")
+            events.writeStream.foreachBatch(show_batch)
             .outputMode("append")
-            .option("truncate", "false")
-            .option("checkpointLocation", settings.hdfs_path("checkpoints", "kafka_console_v1"))
+            .option("checkpointLocation", settings.hdfs_path("checkpoints", "kafka_fx_console_v1"))
             .start()
         )
         query.awaitTermination()
