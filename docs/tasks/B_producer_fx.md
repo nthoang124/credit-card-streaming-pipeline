@@ -25,7 +25,7 @@ Kế hoạch chung: [TASKS.md](TASKS.md) · Nhánh git: `feat/producer-fx`
 | B1 | Kiểm tra CSV thật: số dòng, Amount âm, Errors?, city trống, ý nghĩa Card. Báo cho A trước M0 | 02/12 | – | Có ghi chú số liệu gửi A | 🟨 |
 | B2 | `src/producer/main.py`: đọc CSV từng dòng → JSON theo `EVENT_FIELDS`, nghỉ ngẫu nhiên 1–5 giây, key `user_id_card_id`, `event_id` xác định. Chỉ chuẩn hóa định dạng, **không** kiểm tra nghiệp vụ (DATA_CONTRACT mục 4) | 03/12 | A1 | Console consumer thấy message đúng schema. Dòng có ngày/tiền sai vẫn được gửi | ✅ |
 | B3 | `src/exchange_rate/api.py` + `service.py`: lấy USD mua chuyển khoản từ XML Vietcombank, ghi `reference/fx_rates/fx_date=.../rate.json`, đã có thì không ghi lại | 03/12 | – | `make fx` tạo file trên HDFS | ✅ |
-| B4 | `src/exchange_rate/scraper.py`: dự phòng scraping khi API lỗi | 05/12 | B3 | Đổi `FX_API_URL` sai thì vẫn lấy được tỷ giá qua scraping | ⬜ |
+| B4 | `src/exchange_rate/scraper.py`: dự phòng scraping khi API lỗi | 05/12 | B3 | Đổi `FX_API_URL` sai thì vẫn lấy được tỷ giá qua scraping | ✅ |
 | B5 | Producer: retry khi gửi lỗi (giữ nguyên `event_id`), ghi log dòng không đọc được (sai số cột), `RUN_ID` cấu hình được | 07/12 | B2 | Dòng sai số cột có trong log kèm số dòng và lý do | ⬜ |
 | B6 | Ca kiểm thử: phiên chạy qua nửa đêm đổi `fx_date`; cả hai nguồn tỷ giá lỗi thì Spark dùng tỷ giá ngày gần nhất (`fx_date` trong accepted là ngày cũ) | 10/12 | B4, A5 | Có log làm bằng chứng | ⬜ |
 | B8 | Unit test hàm chuẩn hóa định dạng của producer (tiền, giờ, ngày, ZIP, is_fraud), gồm cả ca giá trị sai được gửi nguyên văn. *Chuyển từ A8 theo quyết định M0* | 10/12 | B2 | `make test` qua | ⬜ |
