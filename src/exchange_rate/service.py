@@ -93,7 +93,7 @@ def get_or_fetch(
     cfg: Settings = settings,
     hdfs_client: Any | None = None,
     api_fetcher: Callable[[str, datetime], FxRate] | None = None,
-    scraper_fetcher: Callable[[str, datetime], FxRate] = scraper.fetch,
+    scraper_fetcher: Callable[[str, datetime], FxRate] | None = None,
     now_fn: Callable[[ZoneInfo], datetime] = datetime.now,
 ) -> dict[str, Any]:
     """Lấy tỷ giá của ngày từ HDFS; nếu chưa có thì gọi API (dự phòng scraping) và lưu lại.
@@ -117,6 +117,7 @@ def get_or_fetch(
         return existing
 
     fetch_api = api_fetcher or (lambda d, t: api.fetch(d, t, cfg=cfg))
+    fetch_scraper = scraper_fetcher or (lambda d, t: scraper.fetch(d, t, cfg=cfg))
     try:
         fx_rate = fetch_api(target_date, now)
     except Exception as api_exc:  # noqa: BLE001
@@ -125,7 +126,7 @@ def get_or_fetch(
             api_exc,
         )
         try:
-            fx_rate = scraper_fetcher(target_date, now)
+            fx_rate = fetch_scraper(target_date, now)
         except Exception as scrape_exc:  # noqa: BLE001
             raise RuntimeError(
                 f"Không lấy được tỷ giá cho {target_date} từ cả API ({api_exc}) "
