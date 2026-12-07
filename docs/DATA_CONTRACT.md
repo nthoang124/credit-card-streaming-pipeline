@@ -189,6 +189,14 @@ Ví dụ (dòng 1 của file mẫu):
 
 Ví dụ kiểm thử với tỷ giá giả định 25.000: `amount_usd = 134.09` → `amount_vnd = 3352250`.
 
+#### Cách công bố CSV của Spark (A5)
+
+Cả ba tập accepted, fraud và rejected dùng đường dẫn `run_id=.../ingestion_date=YYYY-MM-DD/batch_id=<id>/part-*.csv`. CSV giữ nguyên các cột và thứ tự theo schema, kể cả `run_id`. D cần liệt kê part-file đệ quy và tách `ingestion_date` từ đường dẫn.
+
+Spark ghi vào thư mục `batch_id=<id>.staging`, rồi đổi tên thành thư mục đích sau khi ghi xong. Bước liệt kê phải bỏ toàn bộ cây thư mục có hậu tố `.staging`, cùng các file/thư mục bắt đầu bằng `_` hoặc `.`. Các tập audit cũng có partition ngày xử lý.
+
+Checkpoint của query là `/credit_card/checkpoints/transactions_v1`. Batch lưu thời điểm xử lý của lần thử đầu trong `batch_times` ở checkpoint để retry qua ngày vẫn giữ partition. Chạy lại batch bỏ qua thư mục đích đã công bố. Giữ nguyên checkpoint khi khởi động lại, vì batch ID và thời điểm xử lý thuộc cùng một lịch sử query. Chỉ chạy một query ghi đầu ra này tại một thời điểm. Đầu ra của các nhánh có thể được công bố ở các thời điểm khác nhau trong lúc retry.
+
 ### 3.5 Giao dịch lỗi (rejected)
 
 ✅ Ghi bởi A. Cột theo đúng thứ tự `REJECTED_COLUMNS`. Có thêm các cột nghiệp vụ (chốt M0) để phân tích (*) tính tỷ lệ lỗi theo user, city, merchant mà không phải tách `raw_value`.
