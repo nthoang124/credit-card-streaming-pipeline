@@ -31,7 +31,12 @@ def main() -> None:
             .option("startingOffsets", "latest")
             .load()
         )
-        events = classify_messages(messages.select(F.col("value").cast("string").alias("raw_value")))
+        raw = messages.select(
+            F.col("value").cast("string").alias("raw_value"),
+            F.col("partition").alias("kafka_partition"),
+            F.col("offset").alias("kafka_offset"),
+        )
+        events = classify_messages(raw)
 
         query = (
             events.writeStream.foreachBatch(show_batch)
