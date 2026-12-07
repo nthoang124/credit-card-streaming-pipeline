@@ -13,9 +13,11 @@ from common.schemas import EVENT_FIELDS, SOURCE_COLUMNS
 from producer.main import (
     build_event,
     compute_source_file_id,
+    main,
     make_event_id,
     normalize_amount,
     run_producer,
+    validate_run_id,
 )
 
 FIXED_NOW = datetime(2026, 12, 3, 11, 0, 0, tzinfo=ZoneInfo("Asia/Ho_Chi_Minh"))
@@ -295,3 +297,127 @@ def test_run_producer_marks_interrupted_on_ctrl_c(tmp_path: Path) -> None:
     stats = _run(cfg, sleep_fn=interrupt)
     assert stats.interrupted is True
     assert stats.events_sent == 1
+
+
+def test_retry_preserves_event_id_read_at_and_fx_date(tmp_path: Path) -> None:
+    """Khi gửi lỗi tạm thời rồi thành công ở lần thử lại, event_id/read_at/fx_date không đổi."""
+
+    class FakeMsg:
+        def topic(self) -> str:
+            return "credit_card.transactions.v1"
+
+        def key(self) -> bytes:
+            return b"0_1"
+
+    class FlakyProducer(DummyKafkaProducer):
+        def __init__(self, conf: dict[str, Any]) -> None:
+            super().__init__(conf)
+            self.attempts: list[dict[str, Any]] = []
+
+        def produce(self, topic: str, key: bytes, value: bytes, on_delivery: Any = None) -> None:
+            self.attempts.append(json.loads(value.decode("utf-8")))
+            if len(self.attempts) < 3:
+                on_delivery("temporary network glitch", FakeMsg())
+                return
+            super().produce(topic, key, value, on_delivery)
+
+    created: list[FlakyProducer] = []
+    retry_sleeps: list[float] = []
+    # Đồng hồ tăng qua cả nửa đêm trong lúc retry -> bản tin gửi lại vẫn phải giữ giờ đọc ban đầu
+    ticks = iter(
+        [
+            datetime(2026, 12, 7, 23, 59, 58, tzinfo=ZoneInfo("Asia/Ho_Chi_Minh")),
+            datetime(2026, 12, 7, 23, 59, 59, tzinfo=ZoneInfo("Asia/Ho_Chi_Minh")),
+            datetime(2026, 12, 8, 0, 0, 5, tzinfo=ZoneInfo("Asia/Ho_Chi_Minh")),
+        ]
+    )
+
+    def _factory(conf: dict[str, Any]) -> FlakyProducer:
+        p = FlakyProducer(conf)
+        created.append(p)
+        return p
+
+    csv_file = _write_csv(tmp_path / "tx.csv", [GOOD_ROW])
+    stats = run_producer(
+        _cfg(csv_file, run_id="run_b5_retry"),
+        max_retries=3,
+        producer_factory=_factory,
+        sleep_fn=lambda _s: None,
+        retry_sleep_fn=retry_sleeps.append,
+        now_fn=lambda _tz: next(ticks),
+    )
+
+    assert stats.events_sent == 1
+    assert retry_sleeps == [0.5, 1.0]
+    attempts = created[0].attempts
+    assert len(attempts) == 3
+    assert attempts[0]["event_id"] == attempts[1]["event_id"] == attempts[2]["event_id"]
+    assert attempts[0]["read_at"] == attempts[1]["read_at"] == attempts[2]["read_at"]
+    assert attempts[0]["fx_date"] == "2026-12-07"
+    assert attempts[2]["fx_date"] == "2026-12-07"
+
+
+def test_audit_log_records_bad_column_rows_and_summary(
+    tmp_path: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    csv_file = _write_csv(
+        tmp_path / "mixed.csv",
+        [
+            GOOD_ROW,
+            "only,three,cols",
+            f"{GOOD_ROW},extra_col",
+            "",
+            GOOD_ROW,
+        ],
+    )
+    log_dir = tmp_path / "logs"
+    stats = run_producer(
+        _cfg(csv_file, run_id="run_b5_audit"),
+        log_dir=log_dir,
+        producer_factory=DummyKafkaProducer,
+        sleep_fn=lambda _s: None,
+        now_fn=lambda _tz: FIXED_NOW,
+    )
+
+    assert (stats.rows_read, stats.events_sent, stats.rows_skipped) == (5, 2, 3)
+    assert stats.rows_read == stats.events_sent + stats.rows_skipped
+    assert "row=2" in caplog.text and "nhận 3, cần 15" in caplog.text
+    assert "row=3" in caplog.text and "nhận 16, cần 15" in caplog.text
+    assert "row=4" in caplog.text and "dòng trống" in caplog.text
+
+    log_path = log_dir / "producer_run_b5_audit.jsonl"
+    assert log_path.is_file()
+    entries = [json.loads(line) for line in log_path.read_text(encoding="utf-8").splitlines()]
+    skipped = [e for e in entries if e["type"] == "skipped_row"]
+    assert [(e["source_row_number"], e["got_cols"]) for e in skipped] == [(2, 3), (3, 16), (4, 0)]
+    summary = next(e for e in entries if e["type"] == "run_summary")
+    assert summary["rows_read"] == 5
+    assert summary["events_sent"] == 2
+    assert summary["rows_skipped"] == 3
+
+
+@pytest.mark.parametrize("bad_run_id", ["", "   ", "run/with/slash", "run with space", "../bad"])
+def test_validate_run_id_rejects_unsafe_values(bad_run_id: str) -> None:
+    with pytest.raises(ValueError, match="RUN_ID không hợp lệ"):
+        validate_run_id(bad_run_id)
+
+
+def test_cli_main_supports_run_id_and_writes_log_file(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    csv_file = _write_csv(tmp_path / "cli.csv", [GOOD_ROW, "bad,cols"])
+    log_dir = tmp_path / "logs"
+    monkeypatch.setattr("producer.main.Producer", DummyKafkaProducer)
+
+    exit_code = main(
+        [
+            "--csv-path",
+            str(csv_file),
+            "--run-id",
+            "run_cli_custom_01",
+            "--log-dir",
+            str(log_dir),
+        ]
+    )
+    assert exit_code == 0
+    assert (log_dir / "producer_run_cli_custom_01.jsonl").is_file()
