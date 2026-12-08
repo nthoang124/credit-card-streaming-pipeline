@@ -63,10 +63,13 @@ produce: ## Chạy producer (đọc CSV_PATH, gửi vào Kafka)
 fx: ## Lấy tỷ giá hôm nay và ghi lên HDFS
 	$(TOOLS) python -m exchange_rate.service
 
+fixture-hdfs: ## Chép fixture A0 lên HDFS thành part-file accepted (thử snapshot D2)
+	$(TOOLS) python scripts/upload_accepted_fixture.py
+
 stream: ## Chạy Spark Structured Streaming trên cụm Spark (src/streaming/job.py)
 	$(SPARK_SUBMIT) $(APPS)/streaming/job.py
 
 spark-shell: ## Mở PySpark shell kết nối cụm Spark
 	$(DC) exec spark-master /opt/spark/bin/pyspark
 
-.PHONY: help up down reset ps logs init smoke venv test test-spark lint produce fx stream spark-shell
+.PHONY: help up down reset ps logs init smoke venv test test-spark lint produce fx fixture-hdfs stream spark-shell
