@@ -6,12 +6,21 @@ import csv
 import hashlib
 import io
 import json
+from datetime import datetime
 
 import pytest
 from hdfs.util import HdfsError
 
 from common.schemas import ACCEPTED_COLUMNS, PUBLISHED_COLUMNS
-from export.snapshot import ACCEPTED_DIR, STAGING_DIR, build_snapshot, resolve_inputs
+from export.snapshot import (
+    ACCEPTED_DIR,
+    PUBLISHED_DIR,
+    SNAPSHOTS_DIR,
+    STAGING_DIR,
+    build_snapshot,
+    publish,
+    resolve_inputs,
+)
 from scripts.upload_accepted_fixture import FIXTURE, split_parts, to_csv
 
 R1 = "run_20261202_090000_a0aa01"
@@ -158,11 +167,20 @@ STAGING = f"{STAGING_DIR}/snapshot_id={SID}"
 
 
 class MemHdfs(FakeHdfs):
-    """FakeHdfs có nội dung file: thêm read / write / delete."""
+    """FakeHdfs có nội dung file: thêm read / write / delete / rename."""
 
     def __init__(self, contents: dict[str, str]):
-        super().__init__(list(contents))
         self.data = {p(k): v.encode() for k, v in contents.items()}
+
+    @property
+    def files(self) -> set[str]:
+        return set(self.data)
+
+    def rename(self, src, dst):
+        # WebHDFS: đích đã tồn tại hoặc nguồn không có thì RENAME thất bại
+        if src not in self.data or dst in self.data:
+            raise HdfsError(f"Unable to rename {src!r} to {dst!r}")
+        self.data[dst] = self.data.pop(src)
 
     def read(self, path):
         return io.BytesIO(self.data[path])
@@ -338,3 +356,155 @@ def test_build_snapshot_id_sai_dang(snapshot_id):
     hdfs = hdfs_with(fixture_rows())
     with pytest.raises(ValueError, match="snapshot_id"):
         build_snapshot(resolve_inputs(R1, CUTOFF, hdfs), snapshot_id, hdfs)
+
+
+# ---------- publish (D4) ----------
+
+SID2 = "20261209_003005"
+PUB = PUBLISHED_DIR
+
+
+def published(hdfs: MemHdfs) -> dict[str, bytes]:
+    return {k[len(PUB) + 1:]: v for k, v in hdfs.data.items() if k.startswith(PUB + "/")}
+
+
+def staged_hdfs() -> MemHdfs:
+    """Staging của SID đã dựng xong từ 10 dòng đầu fixture."""
+    hdfs = hdfs_with(fixture_rows()[:10])
+    build(hdfs)
+    return hdfs
+
+
+def publish_second(hdfs: MemHdfs) -> dict:
+    """Thêm phần còn lại của fixture rồi dựng staging SID2 (chưa công bố)."""
+    hdfs.data[p(f"run_id={R1}/ingestion_date=2026-12-02/part-00001.csv")] = to_csv(
+        fixture_rows()[10:]
+    ).encode()
+    return build_snapshot(resolve_inputs(R1, CUTOFF, hdfs), SID2, hdfs)
+
+
+def test_publish_lan_dau():
+    hdfs = staged_hdfs()
+    staging_before = {k: v for k, v in hdfs.data.items() if k.startswith(STAGING)}
+    manifest = publish(SID, hdfs)
+
+    assert datetime.fromisoformat(manifest["published_at"]).utcoffset().total_seconds() == 7 * 3600
+    assert manifest["row_count"] == 10
+    files = published(hdfs)
+    assert set(files) == {"transactions.csv", "manifest.json"}
+    assert files["transactions.csv"] == staging_before[f"{STAGING}/transactions.csv"]
+    assert json.loads(files["manifest.json"]) == manifest
+
+    history = f"{SNAPSHOTS_DIR}/snapshot_id={SID}"
+    assert hdfs.data[f"{history}/transactions.csv"] == files["transactions.csv"]
+    assert json.loads(hdfs.data[f"{history}/manifest.json"]) == manifest
+    # Staging giữ nguyên để retry được
+    assert {k: v for k, v in hdfs.data.items() if k.startswith(STAGING)} == staging_before
+
+
+def test_publish_lan_hai_giu_ban_truoc():
+    hdfs = staged_hdfs()
+    publish(SID, hdfs)
+    old = published(hdfs)
+    publish_second(hdfs)
+    manifest = publish(SID2, hdfs)
+
+    files = published(hdfs)
+    assert set(files) == {
+        "transactions.csv", "manifest.json", "transactions.prev.csv", "manifest.prev.json"
+    }
+    assert files["transactions.prev.csv"] == old["transactions.csv"]
+    assert files["manifest.prev.json"] == old["manifest.json"]
+    assert json.loads(files["manifest.json"]) == manifest
+    assert manifest["row_count"] == 24 and manifest["snapshot_id"] == SID2
+    assert f"{SNAPSHOTS_DIR}/snapshot_id={SID}/transactions.csv" in hdfs.data
+
+
+def test_publish_chay_lai_cung_snapshot_id():
+    hdfs = staged_hdfs()
+    publish(SID, hdfs)
+    publish(SID, hdfs)
+    files = published(hdfs)
+    assert files["transactions.csv"] == files["transactions.prev.csv"]
+    assert not any(k.startswith("_") for k in files)
+
+
+def test_publish_staging_chua_co_manifest():
+    hdfs = staged_hdfs()
+    publish(SID, hdfs)
+    old = published(hdfs)
+    publish_second(hdfs)
+    del hdfs.data[f"{STAGING_DIR}/snapshot_id={SID2}/manifest.json"]
+    with pytest.raises(FileNotFoundError, match="manifest.json"):
+        publish(SID2, hdfs)
+    assert published(hdfs) == old
+
+
+def test_publish_staging_lech_manifest():
+    hdfs = staged_hdfs()
+    path = f"{STAGING}/transactions.csv"
+    hdfs.data[path] = hdfs.data[path][: hdfs.data[path].rindex(b"\n", 0, -1) + 1]
+    with pytest.raises(RuntimeError, match="không khớp manifest"):
+        publish(SID, hdfs)
+    assert published(hdfs) == {}
+    assert not any(k.startswith(SNAPSHOTS_DIR) for k in hdfs.data)
+
+
+def _fail_rename_to(hdfs: MemHdfs, target: str) -> None:
+    rename = hdfs.rename
+
+    def failing(src, dst):
+        if dst == f"{PUB}/{target}" and src.endswith(".new"):
+            raise HdfsError("mất kết nối")
+        rename(src, dst)
+
+    hdfs.rename = failing
+
+
+def _corrupt_read_of(hdfs: MemHdfs, target: str) -> None:
+    read = hdfs.read
+
+    def corrupt(path):
+        data = read(path).read()
+        return io.BytesIO(data[: data.rindex(b"\n", 0, -1) + 1] if path == target else data)
+
+    hdfs.read = corrupt
+
+
+@pytest.mark.parametrize(
+    ("fault", "error"),
+    [
+        (lambda h: _fail_rename_to(h, "transactions.csv"), HdfsError),
+        (lambda h: _fail_rename_to(h, "manifest.json"), HdfsError),
+        (lambda h: _corrupt_read_of(h, f"{PUB}/transactions.csv"), RuntimeError),
+        (lambda h: _corrupt_read_of(h, f"{PUB}/_transactions.csv.new"), RuntimeError),
+    ],
+    ids=["rename-csv", "rename-manifest", "doc-lai-published", "doc-lai-ban-tam"],
+)
+def test_publish_loi_giua_chung_giu_ban_cu(fault, error):
+    hdfs = staged_hdfs()
+    publish(SID, hdfs)
+    publish(SID, hdfs)  # có sẵn cả *.prev.*
+    old = published(hdfs)
+    publish_second(hdfs)
+    fault(hdfs)
+    with pytest.raises(error):
+        publish(SID2, hdfs)
+    after = published(hdfs)
+    assert after["transactions.csv"] == old["transactions.csv"]
+    assert after["manifest.json"] == old["manifest.json"]
+    assert not any(k.startswith("_") for k in after)
+
+
+def test_publish_loi_lan_dau_khong_de_lai_file():
+    hdfs = staged_hdfs()
+    _fail_rename_to(hdfs, "manifest.json")
+    with pytest.raises(HdfsError):
+        publish(SID, hdfs)
+    assert published(hdfs) == {}
+
+
+@pytest.mark.parametrize("snapshot_id", ["", "..", "20261208_003012/x"])
+def test_publish_snapshot_id_sai_dang(snapshot_id):
+    with pytest.raises(ValueError, match="snapshot_id"):
+        publish(snapshot_id, staged_hdfs())

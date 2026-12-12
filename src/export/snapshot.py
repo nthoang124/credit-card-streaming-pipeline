@@ -23,6 +23,7 @@ from common.schemas import ACCEPTED_COLUMNS, PUBLISHED_COLUMNS, SCHEMA_VERSION
 
 ACCEPTED_DIR = settings.hdfs_path("processed", "accepted")
 STAGING_DIR = settings.hdfs_path("reports", "staging")
+SNAPSHOTS_DIR = settings.hdfs_path("reports", "snapshots")
 PUBLISHED_DIR = settings.hdfs_path("reports", "published")
 
 
@@ -215,8 +216,7 @@ def build_snapshot(
     khớp, nên staging có manifest là staging hoàn chỉnh. published_at để null, publish điền khi
     công bố. Trả về manifest.
     """
-    if not re.fullmatch(r"\d{8}_\d{6}", snapshot_id):
-        raise ValueError(f"snapshot_id phải có dạng YYYYMMDD_HHmmss: {snapshot_id!r}")
+    staging = _staging_dir(snapshot_id)
     hdfs_client = hdfs_client or client()
     cutoff = _parse_timestamp(inputs["cutoff"], "cutoff")
     snapshot_cutoff = cutoff.isoformat()
@@ -234,7 +234,6 @@ def build_snapshot(
         writer.writerow({**row, "snapshot_id": snapshot_id, "snapshot_cutoff": snapshot_cutoff})
     content = buf.getvalue().encode("utf-8")
 
-    staging = f"{STAGING_DIR}/snapshot_id={snapshot_id}"
     csv_path = f"{staging}/transactions.csv"
     summary = _summarize(content, csv_path)
     manifest = {
@@ -248,16 +247,111 @@ def build_snapshot(
 
     hdfs_client.delete(staging, recursive=True)  # bản dở của lần chạy trước cùng snapshot_id
     hdfs_client.write(csv_path, data=content)
-    if (stored := _summarize(_read_bytes(hdfs_client, csv_path), csv_path)) != summary:
-        raise RuntimeError(f"{csv_path}: đọc lại không khớp, cần {summary}, được {stored}")
-    hdfs_client.write(
-        f"{staging}/manifest.json",
-        data=json.dumps(manifest, ensure_ascii=False, indent=2).encode("utf-8"),
-    )
+    _check(hdfs_client, csv_path, summary)
+    hdfs_client.write(f"{staging}/manifest.json", data=_manifest_bytes(manifest))
     return manifest
 
 
-def publish(snapshot_id: str) -> None:
+def _staging_dir(snapshot_id: str) -> str:
+    if not re.fullmatch(r"\d{8}_\d{6}", snapshot_id):
+        raise ValueError(f"snapshot_id phải có dạng YYYYMMDD_HHmmss: {snapshot_id!r}")
+    return f"{STAGING_DIR}/snapshot_id={snapshot_id}"
+
+
+def _manifest_bytes(manifest: dict) -> bytes:
+    return json.dumps(manifest, ensure_ascii=False, indent=2).encode("utf-8")
+
+
+def _exists(hdfs_client: InsecureClient, path: str) -> bool:
+    return hdfs_client.status(path, strict=False) is not None
+
+
+def _check(hdfs_client: InsecureClient, csv_path: str, summary: dict) -> None:
+    """Đọc lại csv_path, báo lỗi nếu số dòng, tổng VND hoặc checksum lệch summary."""
+    if (stored := _summarize(_read_bytes(hdfs_client, csv_path), csv_path)) != summary:
+        raise RuntimeError(f"{csv_path}: đọc lại không khớp, cần {summary}, được {stored}")
+
+
+# (file công bố, bản trước) trong published/. Tên bản mới ghi tạm bắt đầu "_" để là file ẩn.
+_PUBLISHED_FILES = [
+    ("transactions.csv", "transactions.prev.csv"),
+    ("manifest.json", "manifest.prev.json"),
+]
+
+
+def publish(snapshot_id: str, hdfs_client: InsecureClient | None = None) -> dict:
     """B6–8: chép sang snapshots/, đổi tên vào published/ (giữ transactions.prev.csv),
-    đọc lại và đối chiếu với manifest."""
-    raise NotImplementedError
+    đọc lại và đối chiếu với manifest.
+
+    - Chỉ công bố staging có manifest.json (build_snapshot ghi sau cùng) và CSV khớp manifest.
+    - Bản mới được ghi tạm vào published/_<tên>.new và đối chiếu trước khi đổi tên, nên khoảng
+      published/ thiếu file chỉ là giữa 2 lệnh rename.
+    - Lỗi sau khi đã đổi tên thì khôi phục từ *.prev.*: published/ vẫn là bản cũ hoàn chỉnh.
+    - Staging giữ nguyên, nên retry task này với cùng snapshot_id vẫn chạy được.
+
+    Trả về manifest đã điền published_at.
+    """
+    staging = _staging_dir(snapshot_id)
+    hdfs_client = hdfs_client or client()
+
+    manifest_path = f"{staging}/manifest.json"
+    if not _exists(hdfs_client, manifest_path):
+        raise FileNotFoundError(f"{manifest_path} chưa có: staging chưa dựng xong")
+    manifest = json.loads(_read_bytes(hdfs_client, manifest_path))
+    if manifest.get("snapshot_id") != snapshot_id:
+        raise ValueError(f"{manifest_path}: snapshot_id={manifest.get('snapshot_id')!r}")
+    summary = {k: manifest[k] for k in ("row_count", "total_amount_vnd", "checksum_sha256")}
+
+    staging_csv = f"{staging}/transactions.csv"
+    content = _read_bytes(hdfs_client, staging_csv)
+    if (stored := _summarize(content, staging_csv)) != summary:
+        raise RuntimeError(f"{staging_csv}: không khớp manifest, cần {summary}, được {stored}")
+
+    manifest = {
+        **manifest,
+        "published_at": datetime.now(ZoneInfo(settings.timezone)).isoformat(timespec="seconds"),
+    }
+    new_files = {"transactions.csv": content, "manifest.json": _manifest_bytes(manifest)}
+
+    # B6: lưu lịch sử
+    history = f"{SNAPSHOTS_DIR}/snapshot_id={snapshot_id}"
+    for name, data in new_files.items():
+        hdfs_client.write(f"{history}/{name}", data=data, overwrite=True)
+    _check(hdfs_client, f"{history}/transactions.csv", summary)
+
+    swapped: list[str] = []
+    try:
+        # B7: ghi tạm, đối chiếu, rồi mới đổi tên
+        for name, data in new_files.items():
+            hdfs_client.write(f"{PUBLISHED_DIR}/_{name}.new", data=data, overwrite=True)
+        _check(hdfs_client, f"{PUBLISHED_DIR}/_transactions.csv.new", summary)
+
+        for name, prev in _PUBLISHED_FILES:
+            current, previous = f"{PUBLISHED_DIR}/{name}", f"{PUBLISHED_DIR}/{prev}"
+            if _exists(hdfs_client, current):
+                hdfs_client.delete(previous)
+                hdfs_client.rename(current, previous)
+            # Thêm trước khi rename: rename lỗi nhưng đã đổi tên thì khôi phục vẫn xóa được
+            swapped.append(name)
+            hdfs_client.rename(f"{PUBLISHED_DIR}/_{name}.new", current)
+
+        # B8: đọc lại bản đã công bố
+        _check(hdfs_client, f"{PUBLISHED_DIR}/transactions.csv", summary)
+        published_manifest = json.loads(_read_bytes(hdfs_client, f"{PUBLISHED_DIR}/manifest.json"))
+        if published_manifest != manifest:
+            raise RuntimeError(f"{PUBLISHED_DIR}/manifest.json: đọc lại không khớp")
+    except Exception:
+        _rollback(hdfs_client, swapped)
+        raise
+    return manifest
+
+
+def _rollback(hdfs_client: InsecureClient, swapped: list[str]) -> None:
+    """Bỏ bản mới đã đổi tên vào published/, đưa *.prev.* về lại tên công bố."""
+    for name, prev in _PUBLISHED_FILES:
+        current, previous = f"{PUBLISHED_DIR}/{name}", f"{PUBLISHED_DIR}/{prev}"
+        if name in swapped:
+            hdfs_client.delete(current)
+        if not _exists(hdfs_client, current) and _exists(hdfs_client, previous):
+            hdfs_client.rename(previous, current)
+        hdfs_client.delete(f"{PUBLISHED_DIR}/_{name}.new")
