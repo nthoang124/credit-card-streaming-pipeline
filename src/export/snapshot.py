@@ -287,7 +287,8 @@ def publish(snapshot_id: str, hdfs_client: InsecureClient | None = None) -> dict
     - Bản mới được ghi tạm vào published/_<tên>.new và đối chiếu trước khi đổi tên, nên khoảng
       published/ thiếu file chỉ là giữa 2 lệnh rename.
     - Lỗi sau khi đã đổi tên thì khôi phục từ *.prev.*: published/ vẫn là bản cũ hoàn chỉnh.
-    - Staging giữ nguyên, nên retry task này với cùng snapshot_id vẫn chạy được.
+    - Staging giữ nguyên, nên retry task này với cùng snapshot_id vẫn chạy được. File trong
+      published/ đã là bản này thì giữ nguyên, nên retry không đè mất *.prev.* thật.
 
     Trả về manifest đã điền published_at.
     """
@@ -307,9 +308,13 @@ def publish(snapshot_id: str, hdfs_client: InsecureClient | None = None) -> dict
     if (stored := _summarize(content, staging_csv)) != summary:
         raise RuntimeError(f"{staging_csv}: không khớp manifest, cần {summary}, được {stored}")
 
+    # Công bố lại đúng snapshot đang công bố (retry) thì giữ published_at cũ, để manifest mới
+    # trùng từng byte với bản đang có và không bị đẩy sang *.prev.*
+    published_at = _published_at_if_current(hdfs_client, snapshot_id, summary)
     manifest = {
         **manifest,
-        "published_at": datetime.now(ZoneInfo(settings.timezone)).isoformat(timespec="seconds"),
+        "published_at": published_at
+        or datetime.now(ZoneInfo(settings.timezone)).isoformat(timespec="seconds"),
     }
     new_files = {"transactions.csv": content, "manifest.json": _manifest_bytes(manifest)}
 
@@ -328,7 +333,13 @@ def publish(snapshot_id: str, hdfs_client: InsecureClient | None = None) -> dict
 
         for name, prev in _PUBLISHED_FILES:
             current, previous = f"{PUBLISHED_DIR}/{name}", f"{PUBLISHED_DIR}/{prev}"
-            if _exists(hdfs_client, current):
+            # Đã là bản này (retry sau khi thành công, hoặc sau khi chết giữa 2 lần đổi tên):
+            # giữ nguyên, không đẩy sang *.prev.* kẻo mất bản trước thật
+            has_current = _exists(hdfs_client, current)
+            if has_current and _read_bytes(hdfs_client, current) == new_files[name]:
+                hdfs_client.delete(f"{PUBLISHED_DIR}/_{name}.new")
+                continue
+            if has_current:
                 hdfs_client.delete(previous)
                 hdfs_client.rename(current, previous)
             # Thêm trước khi rename: rename lỗi nhưng đã đổi tên thì khôi phục vẫn xóa được
@@ -344,6 +355,24 @@ def publish(snapshot_id: str, hdfs_client: InsecureClient | None = None) -> dict
         _rollback(hdfs_client, swapped)
         raise
     return manifest
+
+
+def _published_at_if_current(
+    hdfs_client: InsecureClient, snapshot_id: str, summary: dict
+) -> str | None:
+    """published_at của published/manifest.json nếu nó đã là snapshot_id với cùng nội dung."""
+    path = f"{PUBLISHED_DIR}/manifest.json"
+    if not _exists(hdfs_client, path):
+        return None
+    try:
+        current = json.loads(_read_bytes(hdfs_client, path))
+    except ValueError:  # manifest hỏng thì coi như bản khác, công bố bình thường
+        return None
+    if current.get("snapshot_id") != snapshot_id or any(
+        current.get(k) != v for k, v in summary.items()
+    ):
+        return None
+    return current.get("published_at")
 
 
 def _rollback(hdfs_client: InsecureClient, swapped: list[str]) -> None:

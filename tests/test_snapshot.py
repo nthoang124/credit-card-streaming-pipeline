@@ -361,6 +361,7 @@ def test_build_snapshot_id_sai_dang(snapshot_id):
 # ---------- publish (D4) ----------
 
 SID2 = "20261209_003005"
+SID3 = "20261210_003007"
 PUB = PUBLISHED_DIR
 
 
@@ -420,13 +421,47 @@ def test_publish_lan_hai_giu_ban_truoc():
     assert f"{SNAPSHOTS_DIR}/snapshot_id={SID}/transactions.csv" in hdfs.data
 
 
-def test_publish_chay_lai_cung_snapshot_id():
+def test_publish_chay_lai_cung_snapshot_id_khong_de_ban_truoc():
     hdfs = staged_hdfs()
     publish(SID, hdfs)
+    publish_second(hdfs)
+    first = publish(SID2, hdfs)
+    before = published(hdfs)
+
+    assert publish(SID2, hdfs) == first  # giữ published_at của lần công bố đầu
+    assert published(hdfs) == before
+    assert json.loads(before["manifest.prev.json"])["snapshot_id"] == SID
+
+
+def test_publish_retry_sau_khi_chet_giua_2_lan_doi_ten():
+    hdfs = staged_hdfs()
     publish(SID, hdfs)
+    old = published(hdfs)
+    publish_second(hdfs)
+
+    # Tiến trình bị giết (SIGKILL) ngay trước khi đổi tên manifest: không chạy rollback
+    rename = hdfs.rename
+
+    def killed(src, dst):
+        if dst == f"{PUB}/manifest.json" and src.endswith(".new"):
+            raise SystemExit("bị giết")
+        rename(src, dst)
+
+    hdfs.rename = killed
+    with pytest.raises(SystemExit):
+        publish(SID2, hdfs)
+    hdfs.rename = rename
+
+    manifest = publish(SID2, hdfs)
     files = published(hdfs)
-    assert files["transactions.csv"] == files["transactions.prev.csv"]
-    assert not any(k.startswith("_") for k in files)
+    assert set(files) == {
+        "transactions.csv", "manifest.json", "transactions.prev.csv", "manifest.prev.json"
+    }
+    # Cặp *.prev.* vẫn là cùng bản SID, cặp công bố là SID2
+    assert files["transactions.prev.csv"] == old["transactions.csv"]
+    assert files["manifest.prev.json"] == old["manifest.json"]
+    assert json.loads(files["manifest.json"]) == manifest
+    assert manifest["snapshot_id"] == SID2
 
 
 def test_publish_staging_chua_co_manifest():
@@ -484,12 +519,13 @@ def _corrupt_read_of(hdfs: MemHdfs, target: str) -> None:
 def test_publish_loi_giua_chung_giu_ban_cu(fault, error):
     hdfs = staged_hdfs()
     publish(SID, hdfs)
-    publish(SID, hdfs)  # có sẵn cả *.prev.*
-    old = published(hdfs)
     publish_second(hdfs)
+    publish(SID2, hdfs)  # có sẵn cả *.prev.*
+    old = published(hdfs)
+    build_snapshot(resolve_inputs(R1, CUTOFF, hdfs), SID3, hdfs)
     fault(hdfs)
     with pytest.raises(error):
-        publish(SID2, hdfs)
+        publish(SID3, hdfs)
     after = published(hdfs)
     assert after["transactions.csv"] == old["transactions.csv"]
     assert after["manifest.json"] == old["manifest.json"]
