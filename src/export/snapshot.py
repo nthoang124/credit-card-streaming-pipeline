@@ -6,19 +6,39 @@ Mỗi hàm tương ứng 1 task trong DAG report_snapshot_daily. TODO cho D: cà
 
 from __future__ import annotations
 
+import csv
+import hashlib
+import io
+import json
+import re
+from collections.abc import Iterator
 from datetime import datetime
+from decimal import Decimal, InvalidOperation
 from zoneinfo import ZoneInfo
 
 from hdfs import InsecureClient
 
 from common.config import settings
+from common.schemas import ACCEPTED_COLUMNS, PUBLISHED_COLUMNS, SCHEMA_VERSION
 
 ACCEPTED_DIR = settings.hdfs_path("processed", "accepted")
+STAGING_DIR = settings.hdfs_path("reports", "staging")
 PUBLISHED_DIR = settings.hdfs_path("reports", "published")
 
 
 def client() -> InsecureClient:
     return InsecureClient(settings.webhdfs_url, user=settings.hdfs_user)
+
+
+def _parse_timestamp(value: str, field: str) -> datetime:
+    """ISO 8601 có offset (DATA_CONTRACT mục 1), trả về giờ settings.timezone."""
+    try:
+        parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    except ValueError as e:
+        raise ValueError(f"{field} không phải ISO 8601: {value!r}") from e
+    if parsed.tzinfo is None:
+        raise ValueError(f"{field} phải có múi giờ: {value!r}")
+    return parsed.astimezone(ZoneInfo(settings.timezone))
 
 
 def _is_hidden(name: str) -> bool:
@@ -60,10 +80,7 @@ def resolve_inputs(
     """
     hdfs_client = hdfs_client or client()
 
-    cutoff_dt = datetime.fromisoformat(cutoff.replace("Z", "+00:00"))
-    if cutoff_dt.tzinfo is None:
-        raise ValueError(f"cutoff phải có múi giờ: {cutoff!r}")
-    cutoff_local = cutoff_dt.astimezone(ZoneInfo(settings.timezone))
+    cutoff_local = _parse_timestamp(cutoff, "cutoff")
     cutoff_date = cutoff_local.date().isoformat()
 
     # Spark chưa ghi lần nào thì accepted/ chưa có: list() sẽ ném HdfsError khó đọc
@@ -111,9 +128,133 @@ def _committed_files(hdfs_client: InsecureClient, run_id: str, cutoff_date: str)
     return files
 
 
-def build_snapshot(inputs: dict, snapshot_id: str) -> dict:
-    """B2–5: đọc, loại trùng event_id, kiểm tra, ghi 1 file CSV + manifest.json vào staging."""
-    raise NotImplementedError
+def _amount_vnd(value: str) -> int:
+    """amount_vnd là decimal(24,0): cộng bằng số nguyên để không sai số."""
+    try:
+        amount = Decimal(value)
+        if amount == amount.to_integral_value():
+            return int(amount)
+    except (InvalidOperation, OverflowError, ValueError):
+        pass
+    raise ValueError(f"amount_vnd không phải số nguyên: {value!r}")
+
+
+def _read_bytes(hdfs_client: InsecureClient, path: str) -> bytes:
+    with hdfs_client.read(path) as reader:
+        return reader.read()
+
+
+def _csv_rows(content: bytes, columns: list[str], path: str) -> Iterator[dict[str, str]]:
+    """Các dòng của file CSV, báo lỗi nếu header hoặc số cột không đúng columns."""
+    reader = csv.reader(io.StringIO(content.decode("utf-8"), newline=""), strict=True)
+    header = next(reader, None)
+    if header is None:  # Spark có thể để lại part-file 0 byte
+        return
+    if header != columns:
+        raise ValueError(f"{path}: header không đúng hợp đồng: {header}")
+    for values in reader:
+        if len(values) != len(columns):
+            raise ValueError(
+                f"{path}: dòng {reader.line_num} có {len(values)} cột, cần {len(columns)}"
+            )
+        yield dict(zip(columns, values, strict=True))
+
+
+def _read_accepted(hdfs_client: InsecureClient, inputs: dict, cutoff: datetime) -> list[dict]:
+    """Gộp part-file, bỏ dòng sau cutoff, mỗi event_id giữ bản có processed_at sớm nhất.
+
+    Giữ bản sớm nhất để snapshot sau không đổi số tiền của giao dịch đã công bố.
+    """
+    kept: dict[str, tuple[datetime, dict]] = {}
+    for path in inputs["files"]:
+        ingestion_date = next(
+            (v for d in path.split("/") if (v := _partition_value(d, "ingestion_date"))), None
+        )
+        if ingestion_date is None:
+            raise ValueError(f"{path}: đường dẫn không có ingestion_date=")
+        for row in _csv_rows(_read_bytes(hdfs_client, path), ACCEPTED_COLUMNS, path):
+            event_id = row["event_id"]
+            if not event_id:
+                raise ValueError(f"{path}: có dòng thiếu event_id")
+            if row["run_id"] != inputs["run_id"]:
+                raise ValueError(f"{path}: event_id={event_id} thuộc run_id={row['run_id']!r}")
+            processed_at = _parse_timestamp(row["processed_at"], "processed_at")
+            if processed_at > cutoff:
+                continue
+            if event_id not in kept or processed_at < kept[event_id][0]:
+                kept[event_id] = (processed_at, {**row, "ingestion_date": ingestion_date})
+    # Thứ tự cố định, không phụ thuộc cách Spark chia part-file
+    return sorted(
+        (row for _, row in kept.values()),
+        key=lambda r: (r["source_file_id"], int(r["source_row_number"])),
+    )
+
+
+def _summarize(content: bytes, path: str) -> dict:
+    """Kiểm tra schema, event_id duy nhất và tính các số đối chiếu của manifest."""
+    seen: set[str] = set()
+    total = 0
+    for row in _csv_rows(content, PUBLISHED_COLUMNS, path):
+        if row["event_id"] in seen:
+            raise ValueError(f"{path}: trùng event_id={row['event_id']}")
+        seen.add(row["event_id"])
+        total += _amount_vnd(row["amount_vnd"])
+    return {
+        "row_count": len(seen),
+        "total_amount_vnd": str(total),
+        "checksum_sha256": hashlib.sha256(content).hexdigest(),
+    }
+
+
+def build_snapshot(
+    inputs: dict, snapshot_id: str, hdfs_client: InsecureClient | None = None
+) -> dict:
+    """B2–5: đọc, loại trùng event_id, kiểm tra, ghi 1 file CSV + manifest.json vào staging.
+
+    inputs là kết quả của resolve_inputs. manifest.json ghi sau cùng, sau khi đọc lại CSV thấy
+    khớp, nên staging có manifest là staging hoàn chỉnh. published_at để null, publish điền khi
+    công bố. Trả về manifest.
+    """
+    if not re.fullmatch(r"\d{8}_\d{6}", snapshot_id):
+        raise ValueError(f"snapshot_id phải có dạng YYYYMMDD_HHmmss: {snapshot_id!r}")
+    hdfs_client = hdfs_client or client()
+    cutoff = _parse_timestamp(inputs["cutoff"], "cutoff")
+    snapshot_cutoff = cutoff.isoformat()
+
+    rows = _read_accepted(hdfs_client, inputs, cutoff)
+    if not rows:
+        raise ValueError(
+            f"run_id={inputs['run_id']} không có giao dịch nào đến cutoff {snapshot_cutoff}"
+        )
+
+    buf = io.StringIO(newline="")
+    writer = csv.DictWriter(buf, PUBLISHED_COLUMNS, lineterminator="\n")
+    writer.writeheader()
+    for row in rows:
+        writer.writerow({**row, "snapshot_id": snapshot_id, "snapshot_cutoff": snapshot_cutoff})
+    content = buf.getvalue().encode("utf-8")
+
+    staging = f"{STAGING_DIR}/snapshot_id={snapshot_id}"
+    csv_path = f"{staging}/transactions.csv"
+    summary = _summarize(content, csv_path)
+    manifest = {
+        "snapshot_id": snapshot_id,
+        "run_id": inputs["run_id"],
+        "snapshot_cutoff": snapshot_cutoff,
+        "schema_version": SCHEMA_VERSION,
+        **summary,
+        "published_at": None,
+    }
+
+    hdfs_client.delete(staging, recursive=True)  # bản dở của lần chạy trước cùng snapshot_id
+    hdfs_client.write(csv_path, data=content)
+    if (stored := _summarize(_read_bytes(hdfs_client, csv_path), csv_path)) != summary:
+        raise RuntimeError(f"{csv_path}: đọc lại không khớp, cần {summary}, được {stored}")
+    hdfs_client.write(
+        f"{staging}/manifest.json",
+        data=json.dumps(manifest, ensure_ascii=False, indent=2).encode("utf-8"),
+    )
+    return manifest
 
 
 def publish(snapshot_id: str) -> None:

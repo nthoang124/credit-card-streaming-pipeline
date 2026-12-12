@@ -1,11 +1,18 @@
-"""Test export.snapshot.resolve_inputs với HDFS giả (không cần cụm)."""
+"""Test export.snapshot với HDFS giả (không cần cụm)."""
 
 from __future__ import annotations
+
+import csv
+import hashlib
+import io
+import json
 
 import pytest
 from hdfs.util import HdfsError
 
-from export.snapshot import ACCEPTED_DIR, resolve_inputs
+from common.schemas import ACCEPTED_COLUMNS, PUBLISHED_COLUMNS
+from export.snapshot import ACCEPTED_DIR, STAGING_DIR, build_snapshot, resolve_inputs
+from scripts.upload_accepted_fixture import FIXTURE, split_parts, to_csv
 
 R1 = "run_20261202_090000_a0aa01"
 R2 = "run_20261203_090000_a0aa02"
@@ -141,3 +148,193 @@ def test_chua_co_thu_muc_accepted():
 def test_cutoff_thieu_mui_gio():
     with pytest.raises(ValueError, match="múi giờ"):
         resolve_inputs(R1, "2026-12-08T00:30:00", hdfs_client=layout())
+
+
+# ---------- build_snapshot (D3) ----------
+
+SID = "20261208_003012"
+CUTOFF = "2026-12-08T00:30:00+07:00"
+STAGING = f"{STAGING_DIR}/snapshot_id={SID}"
+
+
+class MemHdfs(FakeHdfs):
+    """FakeHdfs có nội dung file: thêm read / write / delete."""
+
+    def __init__(self, contents: dict[str, str]):
+        super().__init__(list(contents))
+        self.data = {p(k): v.encode() for k, v in contents.items()}
+
+    def read(self, path):
+        return io.BytesIO(self.data[path])
+
+    def write(self, path, data, overwrite=False):
+        if path in self.data and not overwrite:
+            raise HdfsError(f"{path} already exists")
+        self.data[path] = data
+
+    def delete(self, path, recursive=False):
+        for k in [k for k in self.data if k == path or k.startswith(path + "/")]:
+            del self.data[k]
+
+
+def fixture_rows(run_id: str = R1) -> list[dict]:
+    with FIXTURE.open(encoding="utf-8", newline="") as f:
+        return [r for r in csv.DictReader(f) if r["run_id"] == run_id]
+
+
+def hdfs_with(*parts: list[dict], run_id: str = R1, date: str = "2026-12-02") -> MemHdfs:
+    return MemHdfs({
+        f"run_id={run_id}/ingestion_date={date}/part-{i:05d}.csv": to_csv(rows)
+        for i, rows in enumerate(parts)
+    })
+
+
+def build(hdfs: MemHdfs, run_id: str = R1, cutoff: str = CUTOFF) -> dict:
+    return build_snapshot(resolve_inputs(run_id, cutoff, hdfs), SID, hdfs)
+
+
+def staged(hdfs: MemHdfs) -> list[dict]:
+    content = hdfs.data[f"{STAGING}/transactions.csv"].decode("utf-8")
+    return list(csv.DictReader(io.StringIO(content, newline="")))
+
+
+# Số mong đợi: data/fixtures/README.md
+@pytest.mark.parametrize(
+    ("run_id", "date", "total"),
+    [(R1, "2026-12-02", "14087500"), (R2, "2026-12-03", "16837500")],
+)
+def test_build_khop_so_mong_doi_cua_fixture(run_id, date, total):
+    hdfs = hdfs_with(*split_parts(fixture_rows(run_id)), run_id=run_id, date=date)
+    manifest = build(hdfs, run_id)
+
+    content = hdfs.data[f"{STAGING}/transactions.csv"]
+    assert manifest == {
+        "snapshot_id": SID,
+        "run_id": run_id,
+        "snapshot_cutoff": CUTOFF,
+        "schema_version": 1,
+        "row_count": 24,
+        "total_amount_vnd": total,
+        "checksum_sha256": hashlib.sha256(content).hexdigest(),
+        "published_at": None,
+    }
+    assert json.loads(hdfs.data[f"{STAGING}/manifest.json"]) == manifest
+
+    rows = staged(hdfs)
+    assert list(rows[0]) == PUBLISHED_COLUMNS
+    assert len({r["event_id"] for r in rows}) == len(rows) == 24
+    assert sum(int(r["amount_vnd"]) for r in rows) == int(total)
+    assert {(r["ingestion_date"], r["snapshot_id"], r["snapshot_cutoff"]) for r in rows} == {
+        (date, SID, CUTOFF)
+    }
+    # Mọi cột accepted giữ nguyên văn (số 0 đầu của zip, merchant âm, ô rỗng)
+    source = {r["event_id"]: r for r in fixture_rows(run_id)}
+    for r in rows:
+        assert {c: r[c] for c in ACCEPTED_COLUMNS} == {
+            c: source[r["event_id"]][c] for c in ACCEPTED_COLUMNS
+        }
+
+
+def test_build_khong_phu_thuoc_cach_chia_part_file():
+    rows = fixture_rows()
+    a, b = hdfs_with(rows), hdfs_with(rows[10:][::-1], rows[:10])
+    assert build(a) == build(b)
+
+
+def test_build_chay_lai_cung_snapshot_id():
+    hdfs = hdfs_with(fixture_rows())
+    hdfs.data[f"{STAGING}/rac.csv"] = b"do dang"
+    assert build(hdfs) == build(hdfs)
+    assert f"{STAGING}/rac.csv" not in hdfs.data
+
+
+@pytest.mark.parametrize("som_truoc", [True, False])
+def test_build_trung_event_id_giu_ban_xu_ly_som_nhat(som_truoc):
+    early = fixture_rows()[0]
+    late = {**early, "processed_at": "2026-12-02T10:00:00+07:00", "amount_vnd": "999"}
+    parts = [[early], [late]] if som_truoc else [[late], [early]]
+    hdfs = hdfs_with(*parts)
+    assert build(hdfs)["total_amount_vnd"] == early["amount_vnd"]
+
+
+@pytest.mark.parametrize(
+    ("processed_at", "expected"),
+    [
+        ("2026-12-02T10:30:00+07:00", 2),  # đúng cutoff vẫn lấy
+        ("2026-12-02T10:30:01+07:00", 1),
+        ("2026-12-02T03:30:01Z", 1),  # 10:30:01 giờ VN
+    ],
+)
+def test_build_bo_dong_xu_ly_sau_cutoff(processed_at, expected):
+    first, second = fixture_rows()[:2]
+    hdfs = hdfs_with([first, {**second, "processed_at": processed_at}])
+    assert build(hdfs, cutoff="2026-12-02T10:30:00+07:00")["row_count"] == expected
+
+
+def test_build_doi_cutoff_sang_gio_viet_nam():
+    # Airflow truyền data_interval_end theo UTC
+    hdfs = hdfs_with(fixture_rows())
+    assert build(hdfs, cutoff="2026-12-07T17:30:00+00:00")["snapshot_cutoff"] == CUTOFF
+
+
+def test_build_giu_unicode_dau_phay_xuong_dong():
+    city = 'Hà Nội, "Q.1"\r\nVN'
+    hdfs = hdfs_with([{**fixture_rows()[0], "merchant_city": city}])
+    build(hdfs)
+    assert staged(hdfs)[0]["merchant_city"] == city
+
+
+def test_build_bo_qua_part_file_rong():
+    hdfs = hdfs_with(fixture_rows(), [])
+    hdfs.data[p(f"run_id={R1}/ingestion_date=2026-12-02/part-00001.csv")] = b""
+    assert build(hdfs)["row_count"] == 24
+
+
+@pytest.mark.parametrize(
+    ("change", "message"),
+    [
+        ({"event_id": ""}, "thiếu event_id"),
+        ({"run_id": R2}, "thuộc run_id"),
+        ({"amount_vnd": "abc"}, "amount_vnd"),
+        ({"amount_vnd": ""}, "amount_vnd"),
+        ({"amount_vnd": "1.5"}, "amount_vnd"),
+        ({"amount_vnd": "NaN"}, "amount_vnd"),
+        ({"amount_vnd": "Infinity"}, "amount_vnd"),
+        ({"processed_at": "2026-12-02T09:00:00"}, "múi giờ"),
+        ({"processed_at": "2026-12-09T09:00:00+07:00"}, "không có giao dịch nào"),
+    ],
+)
+def test_build_du_lieu_sai_thi_loi_va_khong_ghi_staging(change, message):
+    hdfs = hdfs_with([{**fixture_rows()[0], **change}])
+    with pytest.raises(ValueError, match=message):
+        build(hdfs)
+    assert not any(k.startswith(STAGING_DIR) for k in hdfs.data)
+
+
+@pytest.mark.parametrize(
+    ("content", "message"),
+    [
+        ("event_id,run_id\n1,2\n", "header"),
+        (",".join(ACCEPTED_COLUMNS) + "\n1,2\n", "có 2 cột"),
+    ],
+)
+def test_build_sai_schema(content, message):
+    hdfs = MemHdfs({f"run_id={R1}/ingestion_date=2026-12-02/part-00000.csv": content})
+    with pytest.raises(ValueError, match=message):
+        build(hdfs)
+
+
+def test_build_ghi_hong_thi_khong_co_manifest():
+    hdfs = hdfs_with(fixture_rows())
+    write = hdfs.write
+    hdfs.write = lambda path, data, **kw: write(path, data[: data.rindex(b"\n", 0, -1) + 1], **kw)
+    with pytest.raises(RuntimeError, match="đọc lại không khớp"):
+        build(hdfs)
+    assert f"{STAGING}/manifest.json" not in hdfs.data
+
+
+@pytest.mark.parametrize("snapshot_id", ["", "..", "20261208", "20261208_003012/x"])
+def test_build_snapshot_id_sai_dang(snapshot_id):
+    hdfs = hdfs_with(fixture_rows())
+    with pytest.raises(ValueError, match="snapshot_id"):
+        build_snapshot(resolve_inputs(R1, CUTOFF, hdfs), snapshot_id, hdfs)
