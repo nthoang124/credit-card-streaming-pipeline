@@ -29,7 +29,7 @@ Kế hoạch chung: [TASKS.md](TASKS.md) · Nhánh git: `feat/producer-fx`
 | B5 | Producer: retry khi gửi lỗi (giữ nguyên `event_id`), ghi log dòng không đọc được (sai số cột), `RUN_ID` cấu hình được | 07/12 | B2 | Dòng sai số cột có trong log kèm số dòng và lý do | ✅ |
 | B6 | Ca kiểm thử: phiên chạy qua nửa đêm đổi `fx_date`; cả hai nguồn tỷ giá lỗi thì Spark dùng tỷ giá ngày gần nhất (`fx_date` trong accepted là ngày cũ) | 10/12 | B4, A5 | Có log làm bằng chứng | ⬜ |
 | B8 | Unit test hàm chuẩn hóa định dạng của producer (tiền, giờ, ngày, ZIP, is_fraud), gồm cả ca giá trị sai được gửi nguyên văn. *Chuyển từ A8 theo quyết định M0* | 10/12 | B2 | `make test` qua | ✅ |
-| B9 | Script đối soát theo `run_id`: đếm số dòng CSV đã đọc, số dòng lỗi trong log producer, số sự kiện trong Kafka, và số `event_id` duy nhất trong accepted / fraud / rejected trên HDFS. Xuất bảng cho A kiểm tra (A7). *Tách từ A7* | 11/12 | A5, B5 | Chạy 1 lệnh ra bảng số liệu của 1 `run_id` | ⬜ |
+| B9 | Script đối soát theo `run_id`: đếm số dòng CSV đã đọc, số dòng lỗi trong log producer, số sự kiện trong Kafka, và số `event_id` duy nhất trong accepted / fraud / rejected trên HDFS. Xuất bảng cho A kiểm tra (A7). *Tách từ A7* | 11/12 | A5, B5 | Chạy 1 lệnh ra bảng số liệu của 1 `run_id` | ✅ |
 | B7 | Phân tích (*) câu 5 và 9 (giao dịch liên tiếp, người dùng nhiều lỗi/fraud), giao số liệu cho C | 12/12 | A5 | Có kết quả và ngưỡng ghi rõ | ⬜ |
 | X1 | Viết phần producer và tỷ giá trong báo cáo | 12/12 | | | ⬜ |
 
@@ -38,6 +38,7 @@ Kế hoạch chung: [TASKS.md](TASKS.md) · Nhánh git: `feat/producer-fx`
 ```bash
 docker compose up -d --build                                            # make up
 docker compose run --rm tools python scripts/inspect_csv.py             # kiểm tra CSV nguồn (B1)
+docker compose run --rm tools python scripts/reconcile_run.py <run_id>  # đối soát theo run_id (B9)
 docker compose run --rm tools python -m producer.main                   # make produce
 docker compose run --rm -e PRODUCER_MAX_ROWS=10 tools python -m producer.main   # PRODUCER_MAX_ROWS=10 make produce
 docker compose run --rm tools python -m exchange_rate.service           # make fx
