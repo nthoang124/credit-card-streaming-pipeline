@@ -1,0 +1,166 @@
+{
+  "config": "{\"version\": \"5.59\", \"activeSectionIndex\": 0}",
+  "layoutOptimization": 0,
+  "resourcePackages": [],
+  "sections": [
+    {
+      "config": "{}",
+      "displayName": "Tổng quan",
+      "displayOption": 1,
+      "filters": "[]",
+      "height": 720.0,
+      "name": "ReportSection1",
+      "ordinal": 0,
+      "visualContainers": [
+        {
+          "x": 20,
+          "y": 20,
+          "z": 0,
+          "width": 230,
+          "height": 110,
+          "config": "{\"name\": \"card_n\", \"layouts\": [{\"id\": 0, \"position\": {\"x\": 20, \"y\": 20, \"z\": 0, \"width\": 230, \"height\": 110}}], \"singleVisual\": {\"visualType\": \"card\", \"projections\": {\"Values\": [{\"queryRef\": \"FactTransactions.So giao dich\"}]}, \"prototypeQuery\": {\"Version\": 2, \"From\": [{\"Name\": \"f\", \"Entity\": \"FactTransactions\", \"Type\": 0}], \"Select\": [{\"Measure\": {\"Expression\": {\"SourceRef\": {\"Source\": \"f\"}}, \"Property\": \"So giao dich\"}, \"Name\": \"FactTransactions.So giao dich\", \"NativeReferenceName\": \"So giao dich\"}]}, \"drillFilterOtherVisuals\": true, \"vcObjects\": {\"title\": [{\"properties\": {\"show\": {\"expr\": {\"Literal\": {\"Value\": \"true\"}}}, \"text\": {\"expr\": {\"Literal\": {\"Value\": \"'Số giao dịch'\"}}}}}]}}}",
+          "filters": "[]"
+        },
+        {
+          "x": 265,
+          "y": 20,
+          "z": 0,
+          "width": 230,
+          "height": 110,
+          "config": "{\"name\": \"card_vnd\", \"layouts\": [{\"id\": 0, \"position\": {\"x\": 265, \"y\": 20, \"z\": 0, \"width\": 230, \"height\": 110}}], \"singleVisual\": {\"visualType\": \"card\", \"projections\": {\"Values\": [{\"queryRef\": \"FactTransactions.Tong VND\"}]}, \"prototypeQuery\": {\"Version\": 2, \"From\": [{\"Name\": \"f\", \"Entity\": \"FactTransactions\", \"Type\": 0}], \"Select\": [{\"Measure\": {\"Expression\": {\"SourceRef\": {\"Source\": \"f\"}}, \"Property\": \"Tong VND\"}, \"Name\": \"FactTransactions.Tong VND\", \"NativeReferenceName\": \"Tong VND\"}]}, \"drillFilterOtherVisuals\": true, \"vcObjects\": {\"title\": [{\"properties\": {\"show\": {\"expr\": {\"Literal\": {\"Value\": \"true\"}}}, \"text\": {\"expr\": {\"Literal\": {\"Value\": \"'Tổng VND'\"}}}}}]}}}",
+          "filters": "[]"
+        },
+        {
+          "x": 510,
+          "y": 20,
+          "z": 0,
+          "width": 230,
+          "height": 110,
+          "config": "{\"name\": \"card_usd\", \"layouts\": [{\"id\": 0, \"position\": {\"x\": 510, \"y\": 20, \"z\": 0, \"width\": 230, \"height\": 110}}], \"singleVisual\": {\"visualType\": \"card\", \"projections\": {\"Values\": [{\"queryRef\": \"FactTransactions.Tong USD\"}]}, \"prototypeQuery\": {\"Version\": 2, \"From\": [{\"Name\": \"f\", \"Entity\": \"FactTransactions\", \"Type\": 0}], \"Select\": [{\"Measure\": {\"Expression\": {\"SourceRef\": {\"Source\": \"f\"}}, \"Property\": \"Tong USD\"}, \"Name\": \"FactTransactions.Tong USD\", \"NativeReferenceName\": \"Tong USD\"}]}, \"drillFilterOtherVisuals\": true, \"vcObjects\": {\"title\": [{\"properties\": {\"show\": {\"expr\": {\"Literal\": {\"Value\": \"true\"}}}, \"text\": {\"expr\": {\"Literal\": {\"Value\": \"'Tổng USD'\"}}}}}]}}}",
+          "filters": "[]"
+        },
+        {
+          "x": 755,
+          "y": 20,
+          "z": 0,
+          "width": 230,
+          "height": 110,
+          "config": "{\"name\": \"card_tb\", \"layouts\": [{\"id\": 0, \"position\": {\"x\": 755, \"y\": 20, \"z\": 0, \"width\": 230, \"height\": 110}}], \"singleVisual\": {\"visualType\": \"card\", \"projections\": {\"Values\": [{\"queryRef\": \"FactTransactions.Gia tri trung binh VND\"}]}, \"prototypeQuery\": {\"Version\": 2, \"From\": [{\"Name\": \"f\", \"Entity\": \"FactTransactions\", \"Type\": 0}], \"Select\": [{\"Measure\": {\"Expression\": {\"SourceRef\": {\"Source\": \"f\"}}, \"Property\": \"Gia tri trung binh VND\"}, \"Name\": \"FactTransactions.Gia tri trung binh VND\", \"NativeReferenceName\": \"Gia tri trung binh VND\"}]}, \"drillFilterOtherVisuals\": true, \"vcObjects\": {\"title\": [{\"properties\": {\"show\": {\"expr\": {\"Literal\": {\"Value\": \"true\"}}}, \"text\": {\"expr\": {\"Literal\": {\"Value\": \"'Trung bình VND / giao dịch'\"}}}}}]}}}",
+          "filters": "[]"
+        },
+        {
+          "x": 1000,
+          "y": 20,
+          "z": 0,
+          "width": 260,
+          "height": 110,
+          "config": "{\"name\": \"card_snap\", \"layouts\": [{\"id\": 0, \"position\": {\"x\": 1000, \"y\": 20, \"z\": 0, \"width\": 260, \"height\": 110}}], \"singleVisual\": {\"visualType\": \"card\", \"projections\": {\"Values\": [{\"queryRef\": \"FactTransactions.Snapshot dang xem\"}]}, \"prototypeQuery\": {\"Version\": 2, \"From\": [{\"Name\": \"f\", \"Entity\": \"FactTransactions\", \"Type\": 0}], \"Select\": [{\"Measure\": {\"Expression\": {\"SourceRef\": {\"Source\": \"f\"}}, \"Property\": \"Snapshot dang xem\"}, \"Name\": \"FactTransactions.Snapshot dang xem\", \"NativeReferenceName\": \"Snapshot dang xem\"}]}, \"drillFilterOtherVisuals\": true, \"vcObjects\": {\"title\": [{\"properties\": {\"show\": {\"expr\": {\"Literal\": {\"Value\": \"true\"}}}, \"text\": {\"expr\": {\"Literal\": {\"Value\": \"'Snapshot đang xem'\"}}}}}]}}}",
+          "filters": "[]"
+        },
+        {
+          "x": 20,
+          "y": 145,
+          "z": 0,
+          "width": 400,
+          "height": 70,
+          "config": "{\"name\": \"sl_run\", \"layouts\": [{\"id\": 0, \"position\": {\"x\": 20, \"y\": 145, \"z\": 0, \"width\": 400, \"height\": 70}}], \"singleVisual\": {\"visualType\": \"slicer\", \"projections\": {\"Values\": [{\"queryRef\": \"FactTransactions.run_id\"}]}, \"prototypeQuery\": {\"Version\": 2, \"From\": [{\"Name\": \"f\", \"Entity\": \"FactTransactions\", \"Type\": 0}], \"Select\": [{\"Column\": {\"Expression\": {\"SourceRef\": {\"Source\": \"f\"}}, \"Property\": \"run_id\"}, \"Name\": \"FactTransactions.run_id\", \"NativeReferenceName\": \"run_id\"}]}, \"drillFilterOtherVisuals\": true, \"vcObjects\": {\"title\": [{\"properties\": {\"show\": {\"expr\": {\"Literal\": {\"Value\": \"true\"}}}, \"text\": {\"expr\": {\"Literal\": {\"Value\": \"'Phiên chạy (run_id)'\"}}}}}]}, \"objects\": {\"data\": [{\"properties\": {\"mode\": {\"expr\": {\"Literal\": {\"Value\": \"'Dropdown'\"}}}}}]}}}",
+          "filters": "[]"
+        },
+        {
+          "x": 435,
+          "y": 145,
+          "z": 0,
+          "width": 400,
+          "height": 70,
+          "config": "{\"name\": \"sl_nam\", \"layouts\": [{\"id\": 0, \"position\": {\"x\": 435, \"y\": 145, \"z\": 0, \"width\": 400, \"height\": 70}}], \"singleVisual\": {\"visualType\": \"slicer\", \"projections\": {\"Values\": [{\"queryRef\": \"DimDate.Nam\"}]}, \"prototypeQuery\": {\"Version\": 2, \"From\": [{\"Name\": \"d\", \"Entity\": \"DimDate\", \"Type\": 0}], \"Select\": [{\"Column\": {\"Expression\": {\"SourceRef\": {\"Source\": \"d\"}}, \"Property\": \"Nam\"}, \"Name\": \"DimDate.Nam\", \"NativeReferenceName\": \"Nam\"}]}, \"drillFilterOtherVisuals\": true, \"vcObjects\": {\"title\": [{\"properties\": {\"show\": {\"expr\": {\"Literal\": {\"Value\": \"true\"}}}, \"text\": {\"expr\": {\"Literal\": {\"Value\": \"'Năm'\"}}}}}]}, \"objects\": {\"data\": [{\"properties\": {\"mode\": {\"expr\": {\"Literal\": {\"Value\": \"'Dropdown'\"}}}}}]}}}",
+          "filters": "[]"
+        },
+        {
+          "x": 850,
+          "y": 145,
+          "z": 0,
+          "width": 410,
+          "height": 70,
+          "config": "{\"name\": \"sl_state\", \"layouts\": [{\"id\": 0, \"position\": {\"x\": 850, \"y\": 145, \"z\": 0, \"width\": 410, \"height\": 70}}], \"singleVisual\": {\"visualType\": \"slicer\", \"projections\": {\"Values\": [{\"queryRef\": \"FactTransactions.merchant_state\"}]}, \"prototypeQuery\": {\"Version\": 2, \"From\": [{\"Name\": \"f\", \"Entity\": \"FactTransactions\", \"Type\": 0}], \"Select\": [{\"Column\": {\"Expression\": {\"SourceRef\": {\"Source\": \"f\"}}, \"Property\": \"merchant_state\"}, \"Name\": \"FactTransactions.merchant_state\", \"NativeReferenceName\": \"merchant_state\"}]}, \"drillFilterOtherVisuals\": true, \"vcObjects\": {\"title\": [{\"properties\": {\"show\": {\"expr\": {\"Literal\": {\"Value\": \"true\"}}}, \"text\": {\"expr\": {\"Literal\": {\"Value\": \"'Bang'\"}}}}}]}, \"objects\": {\"data\": [{\"properties\": {\"mode\": {\"expr\": {\"Literal\": {\"Value\": \"'Dropdown'\"}}}}}]}}}",
+          "filters": "[]"
+        },
+        {
+          "x": 20,
+          "y": 230,
+          "z": 0,
+          "width": 620,
+          "height": 470,
+          "config": "{\"name\": \"bar_merchant\", \"layouts\": [{\"id\": 0, \"position\": {\"x\": 20, \"y\": 230, \"z\": 0, \"width\": 620, \"height\": 470}}], \"singleVisual\": {\"visualType\": \"clusteredBarChart\", \"projections\": {\"Category\": [{\"queryRef\": \"FactTransactions.merchant_name\"}], \"Y\": [{\"queryRef\": \"FactTransactions.Tong VND\"}]}, \"prototypeQuery\": {\"Version\": 2, \"From\": [{\"Name\": \"f\", \"Entity\": \"FactTransactions\", \"Type\": 0}], \"Select\": [{\"Column\": {\"Expression\": {\"SourceRef\": {\"Source\": \"f\"}}, \"Property\": \"merchant_name\"}, \"Name\": \"FactTransactions.merchant_name\", \"NativeReferenceName\": \"merchant_name\"}, {\"Measure\": {\"Expression\": {\"SourceRef\": {\"Source\": \"f\"}}, \"Property\": \"Tong VND\"}, \"Name\": \"FactTransactions.Tong VND\", \"NativeReferenceName\": \"Tong VND\"}], \"OrderBy\": [{\"Direction\": 2, \"Expression\": {\"Measure\": {\"Expression\": {\"SourceRef\": {\"Source\": \"f\"}}, \"Property\": \"Tong VND\"}}}]}, \"drillFilterOtherVisuals\": true, \"vcObjects\": {\"title\": [{\"properties\": {\"show\": {\"expr\": {\"Literal\": {\"Value\": \"true\"}}}, \"text\": {\"expr\": {\"Literal\": {\"Value\": \"'Top merchant theo tổng VND'\"}}}}}]}}}",
+          "filters": "[]"
+        },
+        {
+          "x": 655,
+          "y": 230,
+          "z": 0,
+          "width": 605,
+          "height": 230,
+          "config": "{\"name\": \"col_thang\", \"layouts\": [{\"id\": 0, \"position\": {\"x\": 655, \"y\": 230, \"z\": 0, \"width\": 605, \"height\": 230}}], \"singleVisual\": {\"visualType\": \"clusteredColumnChart\", \"projections\": {\"Category\": [{\"queryRef\": \"DimDate.Thang\"}], \"Y\": [{\"queryRef\": \"FactTransactions.Tong VND\"}]}, \"prototypeQuery\": {\"Version\": 2, \"From\": [{\"Name\": \"d\", \"Entity\": \"DimDate\", \"Type\": 0}, {\"Name\": \"f\", \"Entity\": \"FactTransactions\", \"Type\": 0}], \"Select\": [{\"Column\": {\"Expression\": {\"SourceRef\": {\"Source\": \"d\"}}, \"Property\": \"Thang\"}, \"Name\": \"DimDate.Thang\", \"NativeReferenceName\": \"Thang\"}, {\"Measure\": {\"Expression\": {\"SourceRef\": {\"Source\": \"f\"}}, \"Property\": \"Tong VND\"}, \"Name\": \"FactTransactions.Tong VND\", \"NativeReferenceName\": \"Tong VND\"}], \"OrderBy\": [{\"Direction\": 1, \"Expression\": {\"Column\": {\"Expression\": {\"SourceRef\": {\"Source\": \"d\"}}, \"Property\": \"Thang\"}}}]}, \"drillFilterOtherVisuals\": true, \"vcObjects\": {\"title\": [{\"properties\": {\"show\": {\"expr\": {\"Literal\": {\"Value\": \"true\"}}}, \"text\": {\"expr\": {\"Literal\": {\"Value\": \"'Tổng VND theo tháng'\"}}}}}]}}}",
+          "filters": "[]"
+        },
+        {
+          "x": 655,
+          "y": 470,
+          "z": 0,
+          "width": 605,
+          "height": 230,
+          "config": "{\"name\": \"tbl_merchant\", \"layouts\": [{\"id\": 0, \"position\": {\"x\": 655, \"y\": 470, \"z\": 0, \"width\": 605, \"height\": 230}}], \"singleVisual\": {\"visualType\": \"tableEx\", \"projections\": {\"Values\": [{\"queryRef\": \"FactTransactions.merchant_name\"}, {\"queryRef\": \"FactTransactions.So giao dich\"}, {\"queryRef\": \"FactTransactions.Tong VND\"}]}, \"prototypeQuery\": {\"Version\": 2, \"From\": [{\"Name\": \"f\", \"Entity\": \"FactTransactions\", \"Type\": 0}], \"Select\": [{\"Column\": {\"Expression\": {\"SourceRef\": {\"Source\": \"f\"}}, \"Property\": \"merchant_name\"}, \"Name\": \"FactTransactions.merchant_name\", \"NativeReferenceName\": \"merchant_name\"}, {\"Measure\": {\"Expression\": {\"SourceRef\": {\"Source\": \"f\"}}, \"Property\": \"So giao dich\"}, \"Name\": \"FactTransactions.So giao dich\", \"NativeReferenceName\": \"So giao dich\"}, {\"Measure\": {\"Expression\": {\"SourceRef\": {\"Source\": \"f\"}}, \"Property\": \"Tong VND\"}, \"Name\": \"FactTransactions.Tong VND\", \"NativeReferenceName\": \"Tong VND\"}], \"OrderBy\": [{\"Direction\": 2, \"Expression\": {\"Measure\": {\"Expression\": {\"SourceRef\": {\"Source\": \"f\"}}, \"Property\": \"Tong VND\"}}}]}, \"drillFilterOtherVisuals\": true, \"vcObjects\": {\"title\": [{\"properties\": {\"show\": {\"expr\": {\"Literal\": {\"Value\": \"true\"}}}, \"text\": {\"expr\": {\"Literal\": {\"Value\": \"'Chi tiết theo merchant'\"}}}}}]}}}",
+          "filters": "[]"
+        }
+      ],
+      "width": 1280.0
+    },
+    {
+      "config": "{}",
+      "displayName": "Phân tích",
+      "displayOption": 1,
+      "filters": "[]",
+      "height": 720.0,
+      "name": "ReportSection2",
+      "ordinal": 1,
+      "visualContainers": [
+        {
+          "x": 20,
+          "y": 20,
+          "z": 0,
+          "width": 820,
+          "height": 330,
+          "config": "{\"name\": \"col_gio\", \"layouts\": [{\"id\": 0, \"position\": {\"x\": 20, \"y\": 20, \"z\": 0, \"width\": 820, \"height\": 330}}], \"singleVisual\": {\"visualType\": \"clusteredColumnChart\", \"projections\": {\"Category\": [{\"queryRef\": \"FactTransactions.gio\"}], \"Y\": [{\"queryRef\": \"FactTransactions.So giao dich\"}]}, \"prototypeQuery\": {\"Version\": 2, \"From\": [{\"Name\": \"f\", \"Entity\": \"FactTransactions\", \"Type\": 0}], \"Select\": [{\"Column\": {\"Expression\": {\"SourceRef\": {\"Source\": \"f\"}}, \"Property\": \"gio\"}, \"Name\": \"FactTransactions.gio\", \"NativeReferenceName\": \"gio\"}, {\"Measure\": {\"Expression\": {\"SourceRef\": {\"Source\": \"f\"}}, \"Property\": \"So giao dich\"}, \"Name\": \"FactTransactions.So giao dich\", \"NativeReferenceName\": \"So giao dich\"}], \"OrderBy\": [{\"Direction\": 1, \"Expression\": {\"Column\": {\"Expression\": {\"SourceRef\": {\"Source\": \"f\"}}, \"Property\": \"gio\"}}}]}, \"drillFilterOtherVisuals\": true, \"vcObjects\": {\"title\": [{\"properties\": {\"show\": {\"expr\": {\"Literal\": {\"Value\": \"true\"}}}, \"text\": {\"expr\": {\"Literal\": {\"Value\": \"'Số giao dịch theo giờ'\"}}}}}]}}}",
+          "filters": "[]"
+        },
+        {
+          "x": 855,
+          "y": 20,
+          "z": 0,
+          "width": 405,
+          "height": 330,
+          "config": "{\"name\": \"pie_ngay\", \"layouts\": [{\"id\": 0, \"position\": {\"x\": 855, \"y\": 20, \"z\": 0, \"width\": 405, \"height\": 330}}], \"singleVisual\": {\"visualType\": \"pieChart\", \"projections\": {\"Category\": [{\"queryRef\": \"DimDate.Loai ngay\"}], \"Y\": [{\"queryRef\": \"FactTransactions.So giao dich\"}]}, \"prototypeQuery\": {\"Version\": 2, \"From\": [{\"Name\": \"d\", \"Entity\": \"DimDate\", \"Type\": 0}, {\"Name\": \"f\", \"Entity\": \"FactTransactions\", \"Type\": 0}], \"Select\": [{\"Column\": {\"Expression\": {\"SourceRef\": {\"Source\": \"d\"}}, \"Property\": \"Loai ngay\"}, \"Name\": \"DimDate.Loai ngay\", \"NativeReferenceName\": \"Loai ngay\"}, {\"Measure\": {\"Expression\": {\"SourceRef\": {\"Source\": \"f\"}}, \"Property\": \"So giao dich\"}, \"Name\": \"FactTransactions.So giao dich\", \"NativeReferenceName\": \"So giao dich\"}]}, \"drillFilterOtherVisuals\": true, \"vcObjects\": {\"title\": [{\"properties\": {\"show\": {\"expr\": {\"Literal\": {\"Value\": \"true\"}}}, \"text\": {\"expr\": {\"Literal\": {\"Value\": \"'Ngày thường và cuối tuần'\"}}}}}]}}}",
+          "filters": "[]"
+        },
+        {
+          "x": 20,
+          "y": 365,
+          "z": 0,
+          "width": 620,
+          "height": 335,
+          "config": "{\"name\": \"bar_city\", \"layouts\": [{\"id\": 0, \"position\": {\"x\": 20, \"y\": 365, \"z\": 0, \"width\": 620, \"height\": 335}}], \"singleVisual\": {\"visualType\": \"clusteredBarChart\", \"projections\": {\"Category\": [{\"queryRef\": \"FactTransactions.merchant_city\"}], \"Y\": [{\"queryRef\": \"FactTransactions.So giao dich\"}]}, \"prototypeQuery\": {\"Version\": 2, \"From\": [{\"Name\": \"f\", \"Entity\": \"FactTransactions\", \"Type\": 0}], \"Select\": [{\"Column\": {\"Expression\": {\"SourceRef\": {\"Source\": \"f\"}}, \"Property\": \"merchant_city\"}, \"Name\": \"FactTransactions.merchant_city\", \"NativeReferenceName\": \"merchant_city\"}, {\"Measure\": {\"Expression\": {\"SourceRef\": {\"Source\": \"f\"}}, \"Property\": \"So giao dich\"}, \"Name\": \"FactTransactions.So giao dich\", \"NativeReferenceName\": \"So giao dich\"}], \"OrderBy\": [{\"Direction\": 2, \"Expression\": {\"Measure\": {\"Expression\": {\"SourceRef\": {\"Source\": \"f\"}}, \"Property\": \"So giao dich\"}}}]}, \"drillFilterOtherVisuals\": true, \"vcObjects\": {\"title\": [{\"properties\": {\"show\": {\"expr\": {\"Literal\": {\"Value\": \"true\"}}}, \"text\": {\"expr\": {\"Literal\": {\"Value\": \"'Số giao dịch theo thành phố'\"}}}}}]}}}",
+          "filters": "[]"
+        },
+        {
+          "x": 655,
+          "y": 365,
+          "z": 0,
+          "width": 605,
+          "height": 335,
+          "config": "{\"name\": \"col_nam\", \"layouts\": [{\"id\": 0, \"position\": {\"x\": 655, \"y\": 365, \"z\": 0, \"width\": 605, \"height\": 335}}], \"singleVisual\": {\"visualType\": \"clusteredColumnChart\", \"projections\": {\"Category\": [{\"queryRef\": \"DimDate.Nam\"}], \"Y\": [{\"queryRef\": \"FactTransactions.Tong VND\"}]}, \"prototypeQuery\": {\"Version\": 2, \"From\": [{\"Name\": \"d\", \"Entity\": \"DimDate\", \"Type\": 0}, {\"Name\": \"f\", \"Entity\": \"FactTransactions\", \"Type\": 0}], \"Select\": [{\"Column\": {\"Expression\": {\"SourceRef\": {\"Source\": \"d\"}}, \"Property\": \"Nam\"}, \"Name\": \"DimDate.Nam\", \"NativeReferenceName\": \"Nam\"}, {\"Measure\": {\"Expression\": {\"SourceRef\": {\"Source\": \"f\"}}, \"Property\": \"Tong VND\"}, \"Name\": \"FactTransactions.Tong VND\", \"NativeReferenceName\": \"Tong VND\"}], \"OrderBy\": [{\"Direction\": 1, \"Expression\": {\"Column\": {\"Expression\": {\"SourceRef\": {\"Source\": \"d\"}}, \"Property\": \"Nam\"}}}]}, \"drillFilterOtherVisuals\": true, \"vcObjects\": {\"title\": [{\"properties\": {\"show\": {\"expr\": {\"Literal\": {\"Value\": \"true\"}}}, \"text\": {\"expr\": {\"Literal\": {\"Value\": \"'Tổng VND theo năm'\"}}}}}]}}}",
+          "filters": "[]"
+        }
+      ],
+      "width": 1280.0
+    }
+  ]
+}

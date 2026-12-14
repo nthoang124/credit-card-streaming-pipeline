@@ -1,0 +1,64 @@
+table DimDate
+	dataCategory: Time
+
+	column Date
+		dataType: dateTime
+		isKey
+		formatString: dd/mm/yyyy
+		summarizeBy: none
+		isNameInferred
+		sourceColumn: [Date]
+
+	column Nam
+		dataType: int64
+		formatString: 0
+		summarizeBy: none
+		isNameInferred
+		sourceColumn: [Nam]
+
+	column 'Thang so'
+		dataType: int64
+		summarizeBy: none
+		isNameInferred
+		sourceColumn: [Thang so]
+
+	column Thang
+		dataType: string
+		summarizeBy: none
+		isNameInferred
+		sourceColumn: [Thang]
+		sortByColumn: 'Nam thang'
+
+	column 'Nam thang'
+		dataType: int64
+		summarizeBy: none
+		isNameInferred
+		sourceColumn: [Nam thang]
+
+	column Thu
+		dataType: int64
+		summarizeBy: none
+		isNameInferred
+		sourceColumn: [Thu]
+
+	column 'Loai ngay'
+		dataType: string
+		summarizeBy: none
+		isNameInferred
+		sourceColumn: [Loai ngay]
+
+	partition DimDate = calculated
+		mode: import
+		source =
+				ADDCOLUMNS (
+				    CALENDAR (
+				        DATE ( YEAR ( MIN ( FactTransactions[transaction_date] ) ), 1, 1 ),
+				        DATE ( YEAR ( MAX ( FactTransactions[transaction_date] ) ), 12, 31 )
+				    ),
+				    "Nam", YEAR ( [Date] ),
+				    "Thang so", MONTH ( [Date] ),
+				    "Thang", FORMAT ( [Date], "mm/yyyy" ),
+				    "Nam thang", YEAR ( [Date] ) * 100 + MONTH ( [Date] ),
+				    "Thu", WEEKDAY ( [Date], 2 ),
+				    "Loai ngay", IF ( WEEKDAY ( [Date], 2 ) >= 6, "Cuối tuần", "Ngày thường" )
+				)

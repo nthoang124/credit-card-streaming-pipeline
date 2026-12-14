@@ -34,3 +34,7 @@ volumes/
 
 # Power BI: file tạm
 ~$*.pbix
+
+# Power BI: cache dữ liệu và cài đặt máy cá nhân
+powerbi/**/.pbi/localSettings.json
+powerbi/**/.pbi/cache.abf

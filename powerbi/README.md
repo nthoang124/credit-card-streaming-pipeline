@@ -1,6 +1,6 @@
 # Báo cáo Power BI (C1, C3, C4)
 
-File báo cáo: `powerbi/credit_card_report.pbix` (C tạo bằng Power BI Desktop theo các bước dưới). Bảng đối chiếu: [`bang_tinh_tay_C2.xlsx`](bang_tinh_tay_C2.xlsx).
+File báo cáo: mở `powerbi/credit_card_report.pbip` bằng Power BI Desktop rồi bấm **Refresh** (dự án dạng PBIP, mô hình lưu bằng TMDL nên Git so sánh được; các mục 1–4 dưới đây đã có sẵn trong đó). Nếu repo không nằm ở `D:\credit-card-streaming-pipeline`, sửa đường dẫn ở bước `Nguon` (Transform data → FactTransactions → Advanced Editor). Bảng đối chiếu: [`bang_tinh_tay_C2.xlsx`](bang_tinh_tay_C2.xlsx).
 
 Thứ tự làm: dựng mô hình trên dữ liệu mẫu (bước 1–4), kiểm tra khớp bảng tính tay (bước 5), rồi đổi nguồn sang HDFS (bước 6).
 

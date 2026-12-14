@@ -1,0 +1,181 @@
+table FactTransactions
+
+	measure 'So giao dich' = DISTINCTCOUNT(FactTransactions[event_id])
+		formatString: #,0
+
+	measure 'Tong VND' = SUM(FactTransactions[amount_vnd])
+		formatString: #,0
+
+	measure 'Tong USD' = SUM(FactTransactions[amount_usd])
+		formatString: #,0.00
+
+	measure 'Gia tri trung binh VND' = DIVIDE([Tong VND], [So giao dich])
+		formatString: #,0
+
+	measure 'So hoan tien' = CALCULATE([So giao dich], FactTransactions[amount_usd] < 0)
+		formatString: #,0
+
+	measure 'Snapshot dang xem' = SELECTEDVALUE(FactTransactions[snapshot_id], "Nhiều snapshot")
+
+	measure 'Cutoff snapshot' = MAX(FactTransactions[snapshot_cutoff])
+		formatString: dd/mm/yyyy hh:nn
+
+	column event_id
+		dataType: string
+		summarizeBy: none
+		sourceColumn: event_id
+
+	column run_id
+		dataType: string
+		summarizeBy: none
+		sourceColumn: run_id
+
+	column source_file_id
+		dataType: string
+		summarizeBy: none
+		sourceColumn: source_file_id
+
+	column source_row_number
+		dataType: int64
+		summarizeBy: none
+		sourceColumn: source_row_number
+
+	column user_id
+		dataType: string
+		summarizeBy: none
+		sourceColumn: user_id
+
+	column card_id
+		dataType: string
+		summarizeBy: none
+		sourceColumn: card_id
+
+	column transaction_date
+		dataType: dateTime
+		formatString: dd/mm/yyyy
+		summarizeBy: none
+		sourceColumn: transaction_date
+
+	column transaction_date_display
+		dataType: string
+		summarizeBy: none
+		sourceColumn: transaction_date_display
+
+	column transaction_time
+		dataType: string
+		summarizeBy: none
+		sourceColumn: transaction_time
+
+	column read_at
+		dataType: dateTime
+		summarizeBy: none
+		sourceColumn: read_at
+
+	column processed_at
+		dataType: dateTime
+		summarizeBy: none
+		sourceColumn: processed_at
+
+	column fx_date
+		dataType: dateTime
+		formatString: dd/mm/yyyy
+		summarizeBy: none
+		sourceColumn: fx_date
+
+	column merchant_name
+		dataType: string
+		summarizeBy: none
+		sourceColumn: merchant_name
+
+	column merchant_city
+		dataType: string
+		summarizeBy: none
+		sourceColumn: merchant_city
+
+	column merchant_state
+		dataType: string
+		summarizeBy: none
+		sourceColumn: merchant_state
+
+	column zip
+		dataType: string
+		summarizeBy: none
+		sourceColumn: zip
+
+	column mcc
+		dataType: string
+		summarizeBy: none
+		sourceColumn: mcc
+
+	column use_chip
+		dataType: string
+		summarizeBy: none
+		sourceColumn: use_chip
+
+	column amount_usd
+		dataType: double
+		summarizeBy: none
+		sourceColumn: amount_usd
+
+	column fx_rate
+		dataType: double
+		summarizeBy: none
+		sourceColumn: fx_rate
+
+	column amount_vnd
+		dataType: int64
+		summarizeBy: none
+		sourceColumn: amount_vnd
+
+	column fx_source
+		dataType: string
+		summarizeBy: none
+		sourceColumn: fx_source
+
+	column fx_rate_type
+		dataType: string
+		summarizeBy: none
+		sourceColumn: fx_rate_type
+
+	column ingestion_date
+		dataType: dateTime
+		formatString: dd/mm/yyyy
+		summarizeBy: none
+		sourceColumn: ingestion_date
+
+	column snapshot_id
+		dataType: string
+		summarizeBy: none
+		sourceColumn: snapshot_id
+
+	column snapshot_cutoff
+		dataType: dateTime
+		summarizeBy: none
+		sourceColumn: snapshot_cutoff
+
+	column gio
+		dataType: int64
+		summarizeBy: none
+		sourceColumn: gio
+
+	partition FactTransactions = m
+		mode: import
+		source =
+				let
+				    // C1, C3: dữ liệu mẫu A0. C4: thay 2 dòng Nguon/FileCsv theo powerbi/README.md mục 6
+				    Nguon = File.Contents("D:\credit-card-streaming-pipeline\data\fixtures\accepted_sample.csv"),
+				    FileCsv = Nguon,
+				    Csv = Csv.Document(FileCsv, [Delimiter = ",", Encoding = 65001, QuoteStyle = QuoteStyle.Csv]),
+				    TieuDe = Table.PromoteHeaders(Csv, [PromoteAllScalars = false]),
+				    DatKieu = Table.TransformColumnTypes(TieuDe, {
+				        {"source_row_number", Int64.Type},
+				        {"transaction_date", type date}, {"fx_date", type date}, {"ingestion_date", type date},
+				        {"read_at", type datetimezone}, {"processed_at", type datetimezone},
+				        {"snapshot_cutoff", type datetimezone},
+				        {"amount_usd", type number}, {"fx_rate", type number}, {"amount_vnd", Int64.Type}
+				    }, "en-US"),
+				    KhongRoThanhPho = Table.ReplaceValue(DatKieu, "", "(Không rõ)", Replacer.ReplaceValue, {"merchant_city"}),
+				    LoaiTrung = Table.Distinct(KhongRoThanhPho, {"event_id"}),
+				    Gio = Table.AddColumn(LoaiTrung, "gio", each Number.From(Text.Start([transaction_time], 2)), Int64.Type)
+				in
+				    Gio

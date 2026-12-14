@@ -24,7 +24,7 @@ Kế hoạch chung: [TASKS.md](TASKS.md) · Nhánh git: `feat/powerbi`
 | ID | Việc | Hạn | Phụ thuộc | Xong khi | Trạng thái |
 |---|---|---|---|---|---|
 | C2 | Bảng tính tay (Excel) trên `data/fixtures/accepted_sample.csv`: số giao dịch, tổng VND theo merchant / ngày / tháng / năm (sau khi loại trùng `event_id`) | 03/12 | A0 | Dùng làm chuẩn đối chiếu | ✅ `powerbi/bang_tinh_tay_C2.xlsx` |
-| C1 | Dựng mô hình từ `data/fixtures/accepted_sample.csv`: FactTransactions, DimDate. Kiểu dữ liệu theo DATA_CONTRACT mục 3.7 | 04/12 | A0 | File `.pbix` mở được, `merchant_name` âm không mất số | ⬜ |
+| C1 | Dựng mô hình từ `data/fixtures/accepted_sample.csv`: FactTransactions, DimDate. Kiểu dữ liệu theo DATA_CONTRACT mục 3.7 | 04/12 | A0 | File `.pbix` mở được, `merchant_name` âm không mất số | ✅ `powerbi/credit_card_report.pbip` |
 | C3 | Trang tổng quan: số giao dịch, tổng VND, top merchant, lọc theo run_id / ngày / tháng / năm, hiển thị `snapshot_id`. Làm trước trên fixture, chuyển nguồn sang HDFS ở C4 | 10/12 | C1, D4 | Khớp bảng tính tay C2 | ⬜ |
 | C4 | Kết nối thật: Get Data → Hadoop File (HDFS) → `reports/published/transactions.csv` | 10/12 | D4, D1 | Refresh lấy được snapshot mới | ⬜ |
 | C5 | Phân tích (*) câu 1, 2, 3, 6, 8: giờ cao điểm, thành phố, merchant, giao dịch lớn, ngày thường/cuối tuần | 12/12 | C4 | Mỗi câu có 1 hình và 1–2 câu nhận xét | ⬜ |
