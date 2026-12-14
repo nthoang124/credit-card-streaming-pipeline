@@ -98,7 +98,7 @@ Ngoài lịch 00:05, đầu mỗi phiên mô phỏng chạy `make fx` hoặc tri
 | `catchup` | `False` |
 | `max_active_runs` | 1: chỉ một lần công bố chạy tại một thời điểm |
 | Tham số | `run_id` (tùy chọn, null = lấy `run_id` mới nhất) |
-| Cutoff | `data_interval_end` của lần chạy |
+| Cutoff | Chạy theo lịch: `data_interval_end` (00:30 hôm đó). Trigger tay: `logical_date` = lúc bấm trigger, để lấy cả dữ liệu Spark vừa xử lý (`data_interval_end` của lần trigger tay là mốc 00:30 gần nhất) |
 
 ```mermaid
 flowchart LR

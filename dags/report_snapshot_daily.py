@@ -18,10 +18,15 @@ from airflow.models.param import Param
 )
 def report_snapshot_daily():
     @task
-    def resolve_inputs(params=None, data_interval_end=None) -> dict:
+    def resolve_inputs(
+        params=None, dag_run=None, logical_date=None, data_interval_end=None
+    ) -> dict:
         from export.snapshot import resolve_inputs as f
 
-        return f(params.get("run_id"), data_interval_end.isoformat())
+        # Trigger tay: data_interval_end là mốc 00:30 gần nhất, sẽ bỏ sót dữ liệu xử lý sau đó.
+        # logical_date của lần trigger tay = lúc trigger, cố định khi retry.
+        cutoff = logical_date if dag_run.run_type == "manual" else data_interval_end
+        return f(params.get("run_id"), cutoff.isoformat())
 
     @task
     def build_snapshot(inputs: dict) -> str:
