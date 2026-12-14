@@ -116,12 +116,12 @@ Kiểm tra thêm merchant `-8039139503166257571` hiển thị đủ 19 chữ s�
 
 Cần stack Docker đang chạy, DAG `report_snapshot_daily` đã tạo `transactions.csv`, và dòng `127.0.0.1 datanode` trong file hosts (TROUBLESHOOTING.md mục 2).
 
-Trong Advanced Editor của `FactTransactions`, thay 2 dòng `Nguon`, `FileCsv` bằng:
+Mô hình có sẵn tham số **`NguonDuLieu`** (Home → Transform data → Edit parameters):
 
-```powerquery
-    Nguon = Hdfs.Files("http://localhost:9870/webhdfs/v1/credit_card/reports/published"),
-    FileCsv = Nguon{[Name = "transactions.csv"]}[Content],
-```
+| Giá trị | Nguồn |
+|---|---|
+| `HDFS` (mặc định) | `Hdfs.Files("http://localhost:9870/webhdfs/v1/credit_card/reports/published")`, lấy file `transactions.csv` |
+| `Mau` | `data/fixtures/accepted_sample.csv`, dùng khi đối chiếu bảng tính C2 (mục 5) |
 
 Lần đầu Power BI hỏi xác thực: chọn **Anonymous**. Chỉ lấy `transactions.csv`, không lấy `transactions.prev.csv` hay `manifest.json`.
 
@@ -132,3 +132,7 @@ docker exec cc-namenode hdfs dfs -cat /credit_card/reports/published/manifest.js
 ```
 
 `row_count` phải bằng `So giao dich`, `total_amount_vnd` bằng `Tong VND` (khi không chọn slicer nào).
+
+Kết quả chạy thử 14/12/2026 (24 dòng `data/samples/transactions_sample.csv`, `run_20261214_202816_c4demo`): HDFS có 23 accepted, 1 rejected (SOURCE_ERROR), 0 fraud. Power BI đọc snapshot `20261214_203059`: 23 giao dịch, 45.199.536 VND, khớp `manifest.json`.
+
+> DAG `report_snapshot_daily` chạy tay lấy cutoff = `data_interval_end` = 00:30 gần nhất, nên dữ liệu xử lý sau 00:30 hôm đó chưa vào snapshot (lỗi "không có giao dịch nào đến cutoff"). Lần chạy thử trên gọi thẳng `export.snapshot.resolve_inputs/build_snapshot/publish` với cutoff = lúc chạy.

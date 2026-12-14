@@ -162,9 +162,10 @@ table FactTransactions
 		mode: import
 		source =
 				let
-				    // C1, C3: dữ liệu mẫu A0. C4: thay 2 dòng Nguon/FileCsv theo powerbi/README.md mục 6
-				    Nguon = File.Contents("D:\credit-card-streaming-pipeline\data\fixtures\accepted_sample.csv"),
-				    FileCsv = Nguon,
+				    // Tham số NguonDuLieu: "HDFS" = snapshot đã publish (C4), "Mau" = fixture A0 để đối chiếu bảng tính C2
+				    FileCsv = if NguonDuLieu = "HDFS"
+				        then Hdfs.Files("http://localhost:9870/webhdfs/v1/credit_card/reports/published"){[Name = "transactions.csv"]}[Content]
+				        else File.Contents("D:\credit-card-streaming-pipeline\data\fixtures\accepted_sample.csv"),
 				    Csv = Csv.Document(FileCsv, [Delimiter = ",", Encoding = 65001, QuoteStyle = QuoteStyle.Csv]),
 				    TieuDe = Table.PromoteHeaders(Csv, [PromoteAllScalars = false]),
 				    DatKieu = Table.TransformColumnTypes(TieuDe, {
