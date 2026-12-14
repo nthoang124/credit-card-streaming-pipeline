@@ -117,9 +117,11 @@ Git trên Windows đổi xuống dòng sang CRLF. Repo đã có `.gitattributes`
 
 **Lưu ý:** DB SQLite của Airflow nằm trong container. Tạo lại container thì mất lịch sử chạy và 2 DAG về trạng thái tạm dừng: bật lại trên UI (http://localhost:8080, admin/admin) hoặc `docker exec cc-airflow airflow dags unpause <dag_id>`.
 
-### DAG chạy lỗi `NotImplementedError`
+### `report_snapshot_daily` lỗi "không có giao dịch nào đến cutoff"
 
-Logic task chưa viết: `src/export/snapshot.py` (D2–D4), `src/exchange_rate/` (B3). Xem [DAG_FLOW.md](DAG_FLOW.md) mục "Hiện trạng".
+- Kiểm tra `run_id` trong config trigger có đúng phiên producer không: `docker exec cc-namenode hdfs dfs -ls /credit_card/processed/accepted`.
+- Spark có thể chưa ghi xong micro-batch: chờ vài giây sau khi producer dừng rồi trigger lại.
+- Trigger tay dùng thời điểm trigger làm cutoff. Lần chạy theo lịch dùng mốc 00:30, nên chỉ lấy dữ liệu xử lý trước mốc đó.
 
 ## 6. Test
 
