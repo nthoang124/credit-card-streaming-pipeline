@@ -1,0 +1,3 @@
+relationship 7d1f0c3a-2b4e-4c59-9a61-0f3e5b8c2d11
+	fromColumn: FactTransactions.transaction_date
+	toColumn: DimDate.Date

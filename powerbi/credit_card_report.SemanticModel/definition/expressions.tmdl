@@ -1,0 +1,3 @@
+expression NguonDuLieu = "HDFS" meta [IsParameterQuery = true, List = {"HDFS", "Mau"}, DefaultValue = "HDFS", Type = "Text", IsParameterQueryRequired = true]
+	annotation PBI_ResultType = Text
+
