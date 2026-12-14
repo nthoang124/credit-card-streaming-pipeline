@@ -90,7 +90,7 @@ Cập nhật 14/12/2026.
 | Snapshot và công bố trên HDFS, 2 DAG Airflow | ✅ | `tests/test_snapshot.py`, [evidence_d5.md](docs/evidence_d5.md) |
 | Đối soát theo `run_id` | ✅ | `scripts/reconcile_run.py`, [evidence_a7.md](docs/evidence_a7.md) |
 | Báo cáo Power BI đọc HDFS | ✅ | `powerbi/`, [powerbi/README.md](powerbi/README.md) |
-| Phân tích (*) 10 câu | ✅ | [docs/analysis.md](docs/analysis.md) |
+| Phân tích (*) 10 câu | 🟨 câu 5, 9 xong; câu 1–4, 6–8 chờ chạy `scripts/analyze_c.py` | [docs/analysis.md](docs/analysis.md) |
 
 Kiểm tra code: `docker compose run --rm tools pytest -q` (hoặc `make test`), `make test-spark`, `make lint`. Tiến độ chi tiết: [docs/tasks/TASKS.md](docs/tasks/TASKS.md).
 
