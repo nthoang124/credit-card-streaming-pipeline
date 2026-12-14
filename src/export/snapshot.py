@@ -126,6 +126,16 @@ def _committed_files(hdfs_client: InsecureClient, run_id: str, cutoff_date: str)
             for f in _list(hdfs_client, part_dir, "FILE")
             if f.startswith("part-")
         ]
+        for batch_dir in _list(hdfs_client, part_dir, "DIRECTORY"):
+            batch_id = _partition_value(batch_dir, "batch_id")
+            if batch_id is None or not batch_id.isdecimal():
+                continue
+            batch_path = f"{part_dir}/{batch_dir}"
+            files += [
+                f"{batch_path}/{f}"
+                for f in _list(hdfs_client, batch_path, "FILE")
+                if f.startswith("part-")
+            ]
     return files
 
 

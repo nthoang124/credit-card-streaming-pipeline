@@ -96,6 +96,21 @@ def test_bo_file_an_temporary_va_sap_xep():
     ]
 
 
+def test_doc_batch_a5_da_cong_bo_cung_part_file_cu():
+    partition = f"run_id={R1}/ingestion_date=2026-12-02"
+    hdfs = FakeHdfs([
+        f"{partition}/part-legacy.csv",
+        f"{partition}/batch_id=3/part-00000.csv",
+        f"{partition}/batch_id=4.staging/part-00000.csv",
+        f"{partition}/batch_id=3/_temporary/part-00001.csv",
+    ])
+    report = resolve_inputs(R1, "2026-12-08T00:30:00+07:00", hdfs_client=hdfs)
+    assert set(report["files"]) == {
+        p(f"{partition}/part-legacy.csv"),
+        p(f"{partition}/batch_id=3/part-00000.csv"),
+    }
+
+
 def test_bo_partition_sau_ngay_cutoff_theo_gio_viet_nam():
     # 2026-12-01T17:30Z = 2026-12-02 00:30 giờ VN: chỉ lấy ingestion_date ≤ 2026-12-02
     out = resolve_inputs(R1, "2026-12-01T17:30:00+00:00", hdfs_client=layout())
