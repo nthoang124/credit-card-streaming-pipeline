@@ -13,6 +13,8 @@ from airflow.models.param import Param
     start_date=pendulum.datetime(2026, 12, 1, tz="Asia/Ho_Chi_Minh"),
     catchup=False,
     max_active_runs=1,
+    # Retry build_snapshot sinh snapshot_id mới; publish dùng id lấy từ XCom nên vẫn khớp.
+    default_args={"retries": 2, "retry_delay": pendulum.duration(minutes=5)},
     params={"run_id": Param(None, type=["null", "string"])},
     tags=["credit_card"],
 )
