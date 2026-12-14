@@ -1,6 +1,7 @@
 """Đọc giao dịch từ Kafka và hiển thị kết quả phân loại trên console."""
 
-from pyspark.sql import SparkSession, functions as F
+from pyspark.sql import SparkSession
+from pyspark.sql import functions as F
 
 from common.config import settings
 from streaming.classification import classify_messages
