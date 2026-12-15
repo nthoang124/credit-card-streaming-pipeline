@@ -1,0 +1,249 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.15.0/schema.json",
+  "name": "mx_merchant",
+  "position": {
+    "x": 655,
+    "y": 460,
+    "z": 0,
+    "height": 240,
+    "width": 605,
+    "tabOrder": 5255
+  },
+  "visual": {
+    "visualType": "pivotTable",
+    "query": {
+      "queryState": {
+        "Rows": {
+          "projections": [
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "FactTransactions"
+                    }
+                  },
+                  "Property": "merchant_name"
+                }
+              },
+              "queryRef": "FactTransactions.merchant_name",
+              "nativeQueryRef": "merchant_name",
+              "active": true,
+              "displayName": "Merchant"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "DimDate"
+                    }
+                  },
+                  "Property": "Nam"
+                }
+              },
+              "queryRef": "DimDate.Nam",
+              "nativeQueryRef": "Nam",
+              "active": false,
+              "displayName": "Năm"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "DimDate"
+                    }
+                  },
+                  "Property": "Thang"
+                }
+              },
+              "queryRef": "DimDate.Thang",
+              "nativeQueryRef": "Thang",
+              "active": false,
+              "displayName": "Tháng"
+            },
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "DimDate"
+                    }
+                  },
+                  "Property": "Date"
+                }
+              },
+              "queryRef": "DimDate.Date",
+              "nativeQueryRef": "Date",
+              "active": false,
+              "displayName": "Ngày"
+            }
+          ]
+        },
+        "Values": {
+          "projections": [
+            {
+              "field": {
+                "Measure": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "FactTransactions"
+                    }
+                  },
+                  "Property": "So giao dich"
+                }
+              },
+              "queryRef": "FactTransactions.So giao dich",
+              "nativeQueryRef": "So giao dich",
+              "displayName": "Số giao dịch"
+            },
+            {
+              "field": {
+                "Measure": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "FactTransactions"
+                    }
+                  },
+                  "Property": "Tong VND"
+                }
+              },
+              "queryRef": "FactTransactions.Tong VND",
+              "nativeQueryRef": "Tong VND",
+              "displayName": "Tổng VND"
+            }
+          ]
+        }
+      },
+      "sortDefinition": {
+        "sort": [
+          {
+            "field": {
+              "Measure": {
+                "Expression": {
+                  "SourceRef": {
+                    "Entity": "FactTransactions"
+                  }
+                },
+                "Property": "Tong VND"
+              }
+            },
+            "direction": "Ascending"
+          }
+        ]
+      }
+    },
+    "visualContainerObjects": {
+      "title": [
+        {
+          "properties": {
+            "show": {
+              "expr": {
+                "Literal": {
+                  "Value": "true"
+                }
+              }
+            },
+            "text": {
+              "expr": {
+                "Literal": {
+                  "Value": "'Merchant theo năm, tháng, ngày (bấm + để mở)'"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "drillFilterOtherVisuals": true
+  },
+  "filterConfig": {
+    "filters": [
+      {
+        "name": "9e2f8fcca71395b14fbf",
+        "field": {
+          "Column": {
+            "Expression": {
+              "SourceRef": {
+                "Entity": "FactTransactions"
+              }
+            },
+            "Property": "merchant_name"
+          }
+        },
+        "type": "Categorical"
+      },
+      {
+        "name": "89f86dadd315e7419e93",
+        "field": {
+          "Column": {
+            "Expression": {
+              "SourceRef": {
+                "Entity": "DimDate"
+              }
+            },
+            "Property": "Nam"
+          }
+        },
+        "type": "Advanced"
+      },
+      {
+        "name": "732c0b154527c1416e24",
+        "field": {
+          "Column": {
+            "Expression": {
+              "SourceRef": {
+                "Entity": "DimDate"
+              }
+            },
+            "Property": "Thang"
+          }
+        },
+        "type": "Categorical"
+      },
+      {
+        "name": "e04696f71fbf5d27a2f9",
+        "field": {
+          "Column": {
+            "Expression": {
+              "SourceRef": {
+                "Entity": "DimDate"
+              }
+            },
+            "Property": "Date"
+          }
+        },
+        "type": "Categorical"
+      },
+      {
+        "name": "256c7da9702a6b6188a3",
+        "field": {
+          "Measure": {
+            "Expression": {
+              "SourceRef": {
+                "Entity": "FactTransactions"
+              }
+            },
+            "Property": "So giao dich"
+          }
+        },
+        "type": "Advanced"
+      },
+      {
+        "name": "396169e33a02b44e63bf",
+        "field": {
+          "Measure": {
+            "Expression": {
+              "SourceRef": {
+                "Entity": "FactTransactions"
+              }
+            },
+            "Property": "Tong VND"
+          }
+        },
+        "type": "Advanced"
+      }
+    ]
+  }
+}

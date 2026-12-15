@@ -1,0 +1,128 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.15.0/schema.json",
+  "name": "col_ngay",
+  "position": {
+    "x": 855,
+    "y": 20,
+    "z": 0,
+    "height": 330,
+    "width": 405,
+    "tabOrder": 1055
+  },
+  "visual": {
+    "visualType": "clusteredColumnChart",
+    "query": {
+      "queryState": {
+        "Category": {
+          "projections": [
+            {
+              "field": {
+                "Column": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "DimDate"
+                    }
+                  },
+                  "Property": "Loai ngay"
+                }
+              },
+              "queryRef": "DimDate.Loai ngay",
+              "nativeQueryRef": "Loai ngay",
+              "active": true
+            }
+          ]
+        },
+        "Y": {
+          "projections": [
+            {
+              "field": {
+                "Measure": {
+                  "Expression": {
+                    "SourceRef": {
+                      "Entity": "FactTransactions"
+                    }
+                  },
+                  "Property": "Gia tri trung binh VND"
+                }
+              },
+              "queryRef": "FactTransactions.Gia tri trung binh VND",
+              "nativeQueryRef": "Gia tri trung binh VND"
+            }
+          ]
+        }
+      },
+      "sortDefinition": {
+        "sort": [
+          {
+            "field": {
+              "Column": {
+                "Expression": {
+                  "SourceRef": {
+                    "Entity": "DimDate"
+                  }
+                },
+                "Property": "Loai ngay"
+              }
+            },
+            "direction": "Descending"
+          }
+        ]
+      }
+    },
+    "visualContainerObjects": {
+      "title": [
+        {
+          "properties": {
+            "show": {
+              "expr": {
+                "Literal": {
+                  "Value": "true"
+                }
+              }
+            },
+            "text": {
+              "expr": {
+                "Literal": {
+                  "Value": "'Câu 8: Trung bình VND / giao dịch'"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "drillFilterOtherVisuals": true
+  },
+  "filterConfig": {
+    "filters": [
+      {
+        "name": "1c22db298c15ad39eef0",
+        "field": {
+          "Column": {
+            "Expression": {
+              "SourceRef": {
+                "Entity": "DimDate"
+              }
+            },
+            "Property": "Loai ngay"
+          }
+        },
+        "type": "Categorical"
+      },
+      {
+        "name": "fe4379b23e3312fa95ef",
+        "field": {
+          "Measure": {
+            "Expression": {
+              "SourceRef": {
+                "Entity": "FactTransactions"
+              }
+            },
+            "Property": "Gia tri trung binh VND"
+          }
+        },
+        "type": "Advanced"
+      }
+    ]
+  }
+}

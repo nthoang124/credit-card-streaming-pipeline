@@ -1,3 +1,5 @@
 expression NguonDuLieu = "HDFS" meta [IsParameterQuery = true, List = {"HDFS", "Mau"}, DefaultValue = "HDFS", Type = "Text", IsParameterQueryRequired = true]
+	lineageTag: 3f927128-d211-4be9-9fb6-9ada8385337b
+
 	annotation PBI_ResultType = Text
 

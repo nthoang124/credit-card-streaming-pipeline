@@ -23,7 +23,7 @@ Số liệu chi tiết câu 1–4, 6–8: [`analysis_c.md`](analysis_c.md), tạ
 docker compose run --rm tools python scripts/analyze_c.py --csv data/User0_credit_card_transactions.csv --out docs/analysis_c.md
 ```
 
-Hình trong tài liệu này vẽ bằng [`scripts/plot_c.py`](../scripts/plot_c.py) từ cùng hàm và ngưỡng. Báo cáo tương tác: `powerbi/credit_card_report.pbip` (chỉ có giao dịch accepted, nên không có câu 4 và 7).
+Hình trong tài liệu này vẽ bằng [`scripts/plot_c.py`](../scripts/plot_c.py) từ cùng hàm và ngưỡng. Báo cáo tương tác: `powerbi/credit_card_report.pbip` (câu 1, 2, 3, 8; câu 4 và 7 không có vì nguồn của Power BI chỉ gồm giao dịch accepted).
 
 **Đối chiếu với pipeline:** ngày 15/12/2026 đã chạy đủ 19.963 dòng qua Kafka → Spark → HDFS (`run_20261215_123909_c5full`). Kết quả khớp tuyệt đối với CSV: 19.362 accepted, 574 lỗi nguồn, 27 fraud. Snapshot công bố `20261215_124108` có 19.362 dòng, 40.319.325.833 VND (tỷ giá 25.820 VND/USD).
 

@@ -1,162 +1,238 @@
 table FactTransactions
+	lineageTag: 5465ab13-73da-46cc-a804-aa5908f22533
 
 	measure 'So giao dich' = DISTINCTCOUNT(FactTransactions[event_id])
 		formatString: #,0
+		lineageTag: d7717b84-88ca-4211-8ead-babaab173073
 
 	measure 'Tong VND' = SUM(FactTransactions[amount_vnd])
 		formatString: #,0
+		lineageTag: 1b01cb88-addd-445a-b04f-5c780c15a48a
 
 	measure 'Tong USD' = SUM(FactTransactions[amount_usd])
 		formatString: #,0.00
+		lineageTag: a6348fbe-4781-47e9-b456-61df7a0528da
 
 	measure 'Gia tri trung binh VND' = DIVIDE([Tong VND], [So giao dich])
 		formatString: #,0
+		lineageTag: c4e193df-6abb-446c-91a9-0e206c82e947
 
 	measure 'So hoan tien' = CALCULATE([So giao dich], FactTransactions[amount_usd] < 0)
 		formatString: #,0
+		lineageTag: 15ef4fbc-168a-41d0-94d8-1e49c91b6322
 
 	measure 'Snapshot dang xem' = SELECTEDVALUE(FactTransactions[snapshot_id], "Nhiều snapshot")
+		lineageTag: de52f19e-f1d3-4073-a5f3-08a98bf60e28
 
 	measure 'Cutoff snapshot' = MAX(FactTransactions[snapshot_cutoff])
 		formatString: dd/mm/yyyy hh:nn
+		lineageTag: 0bb0a4dc-0bd6-46c2-aaed-1933965ff125
 
 	column event_id
 		dataType: string
+		lineageTag: 5dca5a8e-1537-478e-9218-2aa643bc4efd
 		summarizeBy: none
 		sourceColumn: event_id
 
 	column run_id
 		dataType: string
+		lineageTag: 2bebddec-e594-45bf-8f71-a585f29f8068
 		summarizeBy: none
 		sourceColumn: run_id
 
 	column source_file_id
 		dataType: string
+		lineageTag: ab56d89f-a96b-455b-b128-8c4424743608
 		summarizeBy: none
 		sourceColumn: source_file_id
 
 	column source_row_number
 		dataType: int64
-		summarizeBy: none
+		lineageTag: 0abf259b-b888-41e0-927c-7767f220d7ae
+		summarizeBy: sum
 		sourceColumn: source_row_number
+
+		annotation SummarizationSetBy = Automatic
 
 	column user_id
 		dataType: string
+		lineageTag: 7a0789ee-cd54-4fab-b013-709c5cf74e0e
 		summarizeBy: none
 		sourceColumn: user_id
 
 	column card_id
 		dataType: string
+		lineageTag: cec1d570-f5a1-4068-9c9a-af24ac2032b3
 		summarizeBy: none
 		sourceColumn: card_id
 
 	column transaction_date
 		dataType: dateTime
-		formatString: dd/mm/yyyy
+		formatString: Long Date
+		lineageTag: 51836ef7-7267-47e0-8455-5f272f63b64e
 		summarizeBy: none
 		sourceColumn: transaction_date
 
+		annotation UnderlyingDateTimeDataType = Date
+
 	column transaction_date_display
 		dataType: string
+		lineageTag: 6aaefaa0-56ef-43cb-a0f0-7ff3f171e4f5
 		summarizeBy: none
 		sourceColumn: transaction_date_display
 
 	column transaction_time
 		dataType: string
+		lineageTag: 04ad21d8-20fe-4325-a526-c74906dad54e
 		summarizeBy: none
 		sourceColumn: transaction_time
 
 	column read_at
 		dataType: dateTime
+		lineageTag: 52a24605-6c55-42d7-9ab9-ec19184f502a
 		summarizeBy: none
 		sourceColumn: read_at
 
+		variation Variation
+			isDefault
+			relationship: fa9d2fe4-538b-45ff-8a09-73c7bd6cf3e0
+			defaultHierarchy: LocalDateTable_6d62c8ef-d345-46bd-ad55-2ed632888273.'Date Hierarchy'
+
 	column processed_at
 		dataType: dateTime
+		lineageTag: f7da00c6-ceea-4469-baa2-92a2939bd46f
 		summarizeBy: none
 		sourceColumn: processed_at
 
+		variation Variation
+			isDefault
+			relationship: 75631b95-a31a-4a11-b266-3b7d5c4c0c27
+			defaultHierarchy: LocalDateTable_7b13ecf0-fd14-46bc-a2e4-2d85e89a4005.'Date Hierarchy'
+
 	column fx_date
 		dataType: dateTime
-		formatString: dd/mm/yyyy
+		formatString: Long Date
+		lineageTag: 17ee42f2-2e30-4c19-b309-5453f4cf80fd
 		summarizeBy: none
 		sourceColumn: fx_date
 
+		variation Variation
+			isDefault
+			relationship: 02a4b6b5-06d7-41d0-845c-6cfb0ca18851
+			defaultHierarchy: LocalDateTable_66605ce4-46f0-4482-b92c-200e5c22e6fb.'Date Hierarchy'
+
+		annotation UnderlyingDateTimeDataType = Date
+
 	column merchant_name
 		dataType: string
+		lineageTag: 13f58094-6d91-4339-8d75-fc2139073f0a
 		summarizeBy: none
 		sourceColumn: merchant_name
 
 	column merchant_city
 		dataType: string
+		lineageTag: c04b026f-f06c-4a88-a392-948c91962781
 		summarizeBy: none
 		sourceColumn: merchant_city
 
 	column merchant_state
 		dataType: string
+		lineageTag: 132b1757-c313-47a7-bd65-a9051226ba57
 		summarizeBy: none
 		sourceColumn: merchant_state
 
 	column zip
 		dataType: string
+		lineageTag: 4ae84e0a-fa8f-4271-9ecb-3f5f9b212a16
 		summarizeBy: none
 		sourceColumn: zip
 
 	column mcc
 		dataType: string
+		lineageTag: ea8eed87-0d3a-4284-83a3-62feb70d7e57
 		summarizeBy: none
 		sourceColumn: mcc
 
 	column use_chip
 		dataType: string
+		lineageTag: 421254c9-9493-40fe-884d-7638d1050e3f
 		summarizeBy: none
 		sourceColumn: use_chip
 
 	column amount_usd
 		dataType: double
-		summarizeBy: none
+		lineageTag: 450407b7-f9de-491e-b103-357e26c26203
+		summarizeBy: sum
 		sourceColumn: amount_usd
+
+		annotation SummarizationSetBy = Automatic
 
 	column fx_rate
 		dataType: double
-		summarizeBy: none
+		lineageTag: 50c47a7e-0260-462b-8392-10c76d533bd5
+		summarizeBy: sum
 		sourceColumn: fx_rate
+
+		annotation SummarizationSetBy = Automatic
 
 	column amount_vnd
 		dataType: int64
-		summarizeBy: none
+		lineageTag: 4ac45913-0b2b-4eb6-9d4d-d35a2d22a147
+		summarizeBy: sum
 		sourceColumn: amount_vnd
+
+		annotation SummarizationSetBy = Automatic
 
 	column fx_source
 		dataType: string
+		lineageTag: 2efdbd3a-b051-44b2-a0ae-947c1ed18d4c
 		summarizeBy: none
 		sourceColumn: fx_source
 
 	column fx_rate_type
 		dataType: string
+		lineageTag: a4bf3749-6094-45bb-8c01-1aa9d97b76fd
 		summarizeBy: none
 		sourceColumn: fx_rate_type
 
 	column ingestion_date
 		dataType: dateTime
-		formatString: dd/mm/yyyy
+		formatString: Long Date
+		lineageTag: 3262bedf-953e-49c0-bab4-f75ca19807e5
 		summarizeBy: none
 		sourceColumn: ingestion_date
 
+		variation Variation
+			isDefault
+			relationship: b0df09ee-c9bc-4445-a608-c2d5e1edbe46
+			defaultHierarchy: LocalDateTable_e5e72a6f-6685-417f-ad00-ef110af684fe.'Date Hierarchy'
+
+		annotation UnderlyingDateTimeDataType = Date
+
 	column snapshot_id
 		dataType: string
+		lineageTag: 1d70973a-39fb-41a4-8497-2ee311239975
 		summarizeBy: none
 		sourceColumn: snapshot_id
 
 	column snapshot_cutoff
 		dataType: dateTime
+		lineageTag: f81715d9-09be-4173-9d55-2a5c758e3080
 		summarizeBy: none
 		sourceColumn: snapshot_cutoff
 
+		variation Variation
+			isDefault
+			relationship: 931ca71d-2211-4d39-84a1-8c5af1b1baff
+			defaultHierarchy: LocalDateTable_ba0574c9-926a-400b-9dcc-e14bab7caaed.'Date Hierarchy'
+
 	column gio
 		dataType: int64
-		summarizeBy: none
+		lineageTag: b781b8de-f494-400d-8ace-437641b0a74d
+		summarizeBy: sum
 		sourceColumn: gio
+
+		annotation SummarizationSetBy = Automatic
 
 	partition FactTransactions = m
 		mode: import
@@ -180,3 +256,4 @@ table FactTransactions
 				    Gio = Table.AddColumn(LoaiTrung, "gio", each Number.From(Text.Start([transaction_time], 2)), Int64.Type)
 				in
 				    Gio
+

@@ -1,3 +1,29 @@
 relationship 7d1f0c3a-2b4e-4c59-9a61-0f3e5b8c2d11
 	fromColumn: FactTransactions.transaction_date
 	toColumn: DimDate.Date
+
+relationship fa9d2fe4-538b-45ff-8a09-73c7bd6cf3e0
+	joinOnDateBehavior: datePartOnly
+	fromColumn: FactTransactions.read_at
+	toColumn: LocalDateTable_6d62c8ef-d345-46bd-ad55-2ed632888273.Date
+
+relationship 75631b95-a31a-4a11-b266-3b7d5c4c0c27
+	joinOnDateBehavior: datePartOnly
+	fromColumn: FactTransactions.processed_at
+	toColumn: LocalDateTable_7b13ecf0-fd14-46bc-a2e4-2d85e89a4005.Date
+
+relationship 02a4b6b5-06d7-41d0-845c-6cfb0ca18851
+	joinOnDateBehavior: datePartOnly
+	fromColumn: FactTransactions.fx_date
+	toColumn: LocalDateTable_66605ce4-46f0-4482-b92c-200e5c22e6fb.Date
+
+relationship b0df09ee-c9bc-4445-a608-c2d5e1edbe46
+	joinOnDateBehavior: datePartOnly
+	fromColumn: FactTransactions.ingestion_date
+	toColumn: LocalDateTable_e5e72a6f-6685-417f-ad00-ef110af684fe.Date
+
+relationship 931ca71d-2211-4d39-84a1-8c5af1b1baff
+	joinOnDateBehavior: datePartOnly
+	fromColumn: FactTransactions.snapshot_cutoff
+	toColumn: LocalDateTable_ba0574c9-926a-400b-9dcc-e14bab7caaed.Date
+
