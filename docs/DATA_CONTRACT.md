@@ -250,7 +250,7 @@ Checkpoint của query là `/credit_card/checkpoints/transactions_v1`. Batch lư
 |---|---|---|
 | `ingestion_date` | date | Tách từ đường dẫn partition |
 | `snapshot_id` | string | `YYYYMMDD_HHmmss` lúc tạo snapshot |
-| `snapshot_cutoff` | timestamp | `data_interval_end` của lần chạy DAG |
+| `snapshot_cutoff` | timestamp | Cutoff của lần chạy DAG: `data_interval_end` nếu chạy theo lịch, lúc trigger nếu trigger tay (DAG_FLOW mục 4) |
 
 Kiểu dữ liệu Power BI phải đặt thủ công:
 
