@@ -1,3 +1,10 @@
 expression NguonDuLieu = "HDFS" meta [IsParameterQuery = true, List = {"HDFS", "Mau"}, DefaultValue = "HDFS", Type = "Text", IsParameterQueryRequired = true]
 	annotation PBI_ResultType = Text
 
+expression CreditCardFiles = Hdfs.Files("http://localhost:9870/webhdfs/v1/credit_card")
+
+expression PublishedFiles =
+    Table.SelectRows(CreditCardFiles, each Text.EndsWith(
+        Text.TrimEnd(Text.Replace([Folder Path], Character.FromNumber(92), "/"), "/"),
+        "/reports/published"
+    ))

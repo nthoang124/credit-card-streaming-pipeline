@@ -2,7 +2,10 @@
   "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/pagesMetadata/1.0.0/schema.json",
   "pageOrder": [
     "tong_quan",
-    "phan_tich"
+    "thoi_gian",
+    "dia_ly",
+    "gian_lan",
+    "hanh_vi"
   ],
   "activePageName": "tong_quan"
 }

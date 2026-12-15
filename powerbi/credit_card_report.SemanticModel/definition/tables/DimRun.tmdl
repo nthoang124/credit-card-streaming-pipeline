@@ -1,0 +1,12 @@
+table DimRun
+
+	column run_id
+		dataType: string
+		summarizeBy: none
+		isNameInferred
+		sourceColumn: [run_id]
+
+	partition DimRun = calculated
+		mode: import
+		source =
+				FILTER(DISTINCT(SELECTCOLUMNS(Events, "run_id", Events[run_id])), NOT ISBLANK([run_id]))
