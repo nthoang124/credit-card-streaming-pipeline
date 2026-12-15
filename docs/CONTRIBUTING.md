@@ -9,7 +9,7 @@
 3. **Commit theo mẫu** `loại(phạm vi): mô tả`, ví dụ `feat(producer): gửi từng dòng CSV vào Kafka`.
 4. **Trước khi mở PR**: `make lint` và `make test` phải qua. Sửa hạ tầng thì thêm `make smoke`.
 5. **Đổi hợp đồng dữ liệu** (`schemas.py`, `DATA_CONTRACT.md`) thì A phải duyệt, sửa cả code lẫn tài liệu trong cùng PR.
-6. **Không commit** `.env`, CSV thật, checkpoint, log, file tạm.
+6. **Không commit** `.env`, CSV thật (trừ `data/User0_credit_card_transactions.csv` của đề bài), checkpoint, log, file tạm.
 7. **Sau mỗi lần merge**, mọi người `git pull` rồi `docker compose up -d --build` để máy mình giống `main`.
 
 ---
@@ -123,13 +123,13 @@ Tránh: `update`, `fix bug`, `sửa`, `wip`, `final`, `final2`.
 | Thứ | Lý do | Đã chặn trong `.gitignore`? |
 |---|---|---|
 | `.env` | Cấu hình riêng từng máy | Có |
-| CSV dữ liệu thật (`data/*.csv`, `data/raw/`) | Nặng, không phải mã nguồn | Có |
+| CSV dữ liệu thật khác (`data/*.csv`, `data/raw/`) | Nặng, không phải mã nguồn | Có |
 | Checkpoint, log, `volumes/` | Sinh ra khi chạy | Có |
 | `.venv/`, `__pycache__/`, `.ruff_cache/` | Sinh ra khi cài | Có |
 | File khóa Power BI `~$*.pbix` | File tạm | Có |
 | Mật khẩu, token, API key | Lộ ra ngoài vì repo trên GitHub | Tự kiểm tra |
 
-Được commit: `data/samples/`, `data/fixtures/`, `powerbi/*.pbix`, bảng tính đối chiếu `.xlsx`.
+Được commit: `data/samples/`, `data/fixtures/`, `powerbi/*.pbix`, bảng tính đối chiếu `.xlsx`, và CSV đề bài `data/User0_credit_card_transactions.csv` (1,9 MB, 19.963 dòng) để mọi máy chạy producer và phân tích (*) cùng một file.
 
 Lỡ commit `.env` hoặc mật khẩu: báo nhóm ngay. Đổi mật khẩu đó trước, rồi mới xóa khỏi repo. Xóa commit không làm mật khẩu hết lộ.
 
