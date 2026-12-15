@@ -1,12 +1,12 @@
 {
-  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.15.0/schema.json",
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.0.0/schema.json",
   "name": "col_gio",
   "position": {
     "x": 20,
     "y": 20,
     "z": 0,
-    "height": 330,
     "width": 820,
+    "height": 330,
     "tabOrder": 220
   },
   "visual": {
@@ -28,6 +28,7 @@
               },
               "queryRef": "FactTransactions.gio",
               "nativeQueryRef": "gio",
+              "displayName": "Giờ",
               "active": true
             }
           ]
@@ -46,7 +47,8 @@
                 }
               },
               "queryRef": "FactTransactions.So giao dich",
-              "nativeQueryRef": "So giao dich"
+              "nativeQueryRef": "So giao dich",
+              "displayName": "Số giao dịch"
             }
           ]
         }
@@ -66,7 +68,8 @@
             },
             "direction": "Ascending"
           }
-        ]
+        ],
+        "isDefaultSort": false
       }
     },
     "visualContainerObjects": {
@@ -91,38 +94,28 @@
         }
       ]
     },
-    "drillFilterOtherVisuals": true
-  },
-  "filterConfig": {
-    "filters": [
-      {
-        "name": "7a0791938ac74240cbe5",
-        "field": {
-          "Column": {
-            "Expression": {
-              "SourceRef": {
-                "Entity": "FactTransactions"
+    "drillFilterOtherVisuals": true,
+    "objects": {
+      "categoryAxis": [
+        {
+          "properties": {
+            "showAxisTitle": {
+              "expr": {
+                "Literal": {
+                  "Value": "false"
+                }
               }
             },
-            "Property": "gio"
-          }
-        },
-        "type": "Advanced"
-      },
-      {
-        "name": "40359df5c0884a6c6a88",
-        "field": {
-          "Measure": {
-            "Expression": {
-              "SourceRef": {
-                "Entity": "FactTransactions"
+            "maxMarginFactor": {
+              "expr": {
+                "Literal": {
+                  "Value": "50L"
+                }
               }
-            },
-            "Property": "So giao dich"
+            }
           }
-        },
-        "type": "Advanced"
-      }
-    ]
+        }
+      ]
+    }
   }
 }

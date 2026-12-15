@@ -1,12 +1,10 @@
 table DimDate
-	lineageTag: 643f9d8d-660d-4102-b5a3-e81006720b75
 	dataCategory: Time
 
 	column Date
 		dataType: dateTime
 		isKey
 		formatString: dd/mm/yyyy
-		lineageTag: ebb588aa-1068-424f-a2a4-a459d3f44afe
 		summarizeBy: none
 		isNameInferred
 		sourceColumn: [Date]
@@ -14,21 +12,18 @@ table DimDate
 	column Nam
 		dataType: int64
 		formatString: 0
-		lineageTag: 5d214d09-8fa1-4970-9c4b-bf03fc0f5b5b
 		summarizeBy: none
 		isNameInferred
 		sourceColumn: [Nam]
 
 	column 'Thang so'
 		dataType: int64
-		lineageTag: 7448b6d7-ecd2-470d-ab89-5b21cef056fb
 		summarizeBy: none
 		isNameInferred
 		sourceColumn: [Thang so]
 
 	column Thang
 		dataType: string
-		lineageTag: 38286480-98b4-48a2-9ef3-dd720581af0c
 		summarizeBy: none
 		isNameInferred
 		sourceColumn: [Thang]
@@ -36,21 +31,18 @@ table DimDate
 
 	column 'Nam thang'
 		dataType: int64
-		lineageTag: c6dee739-ebaa-4a03-8956-fe1799325f11
 		summarizeBy: none
 		isNameInferred
 		sourceColumn: [Nam thang]
 
 	column Thu
 		dataType: int64
-		lineageTag: 162a903d-3297-4fce-b4a6-41cc84d2b8be
 		summarizeBy: none
 		isNameInferred
 		sourceColumn: [Thu]
 
 	column 'Loai ngay'
 		dataType: string
-		lineageTag: 8110b5e2-b2ea-4747-95d4-14c8bba8d78e
 		summarizeBy: none
 		isNameInferred
 		sourceColumn: [Loai ngay]
@@ -70,4 +62,3 @@ table DimDate
 				    "Thu", WEEKDAY ( [Date], 2 ),
 				    "Loai ngay", IF ( WEEKDAY ( [Date], 2 ) >= 6, "Cuối tuần", "Ngày thường" )
 				)
-

@@ -1,12 +1,12 @@
 {
-  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.15.0/schema.json",
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.0.0/schema.json",
   "name": "bar_merchant",
   "position": {
     "x": 20,
     "y": 225,
     "z": 0,
-    "height": 475,
     "width": 620,
+    "height": 475,
     "tabOrder": 2270
   },
   "visual": {
@@ -28,6 +28,7 @@
               },
               "queryRef": "FactTransactions.merchant_name",
               "nativeQueryRef": "merchant_name",
+              "displayName": "Merchant",
               "active": true
             }
           ]
@@ -46,7 +47,8 @@
                 }
               },
               "queryRef": "FactTransactions.Tong VND",
-              "nativeQueryRef": "Tong VND"
+              "nativeQueryRef": "Tong VND",
+              "displayName": "Tổng VND"
             }
           ]
         }
@@ -66,7 +68,8 @@
             },
             "direction": "Descending"
           }
-        ]
+        ],
+        "isDefaultSort": false
       }
     },
     "visualContainerObjects": {
@@ -91,7 +94,29 @@
         }
       ]
     },
-    "drillFilterOtherVisuals": true
+    "drillFilterOtherVisuals": true,
+    "objects": {
+      "categoryAxis": [
+        {
+          "properties": {
+            "showAxisTitle": {
+              "expr": {
+                "Literal": {
+                  "Value": "false"
+                }
+              }
+            },
+            "maxMarginFactor": {
+              "expr": {
+                "Literal": {
+                  "Value": "50L"
+                }
+              }
+            }
+          }
+        }
+      ]
+    }
   },
   "filterConfig": {
     "filters": [
@@ -190,20 +215,6 @@
             }
           ]
         }
-      },
-      {
-        "name": "7cbb55bdbf1ebafe88da",
-        "field": {
-          "Measure": {
-            "Expression": {
-              "SourceRef": {
-                "Entity": "FactTransactions"
-              }
-            },
-            "Property": "Tong VND"
-          }
-        },
-        "type": "Advanced"
       }
     ]
   }

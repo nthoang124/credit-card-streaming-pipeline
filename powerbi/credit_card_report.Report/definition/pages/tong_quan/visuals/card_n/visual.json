@@ -1,12 +1,12 @@
 {
-  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.15.0/schema.json",
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.0.0/schema.json",
   "name": "card_n",
   "position": {
     "x": 20,
     "y": 20,
     "z": 0,
-    "height": 100,
     "width": 220,
+    "height": 100,
     "tabOrder": 220
   },
   "visual": {
@@ -27,12 +27,36 @@
                 }
               },
               "queryRef": "FactTransactions.So giao dich",
-              "nativeQueryRef": "So giao dich"
+              "nativeQueryRef": "So giao dich",
+              "displayName": "Số giao dịch"
             }
           ]
         }
       }
     },
+    "visualContainerObjects": {
+      "title": [
+        {
+          "properties": {
+            "show": {
+              "expr": {
+                "Literal": {
+                  "Value": "true"
+                }
+              }
+            },
+            "text": {
+              "expr": {
+                "Literal": {
+                  "Value": "'Số giao dịch'"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "drillFilterOtherVisuals": true,
     "objects": {
       "categoryLabels": [
         {
@@ -67,47 +91,6 @@
           }
         }
       ]
-    },
-    "visualContainerObjects": {
-      "title": [
-        {
-          "properties": {
-            "show": {
-              "expr": {
-                "Literal": {
-                  "Value": "true"
-                }
-              }
-            },
-            "text": {
-              "expr": {
-                "Literal": {
-                  "Value": "'Số giao dịch'"
-                }
-              }
-            }
-          }
-        }
-      ]
-    },
-    "drillFilterOtherVisuals": true
-  },
-  "filterConfig": {
-    "filters": [
-      {
-        "name": "b4eadec86a71a697bf0f",
-        "field": {
-          "Measure": {
-            "Expression": {
-              "SourceRef": {
-                "Entity": "FactTransactions"
-              }
-            },
-            "Property": "So giao dich"
-          }
-        },
-        "type": "Advanced"
-      }
-    ]
+    }
   }
 }

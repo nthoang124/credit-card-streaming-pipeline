@@ -1,12 +1,12 @@
 {
-  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.15.0/schema.json",
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/item/report/definition/visualContainer/2.0.0/schema.json",
   "name": "bar_merchant_n",
   "position": {
     "x": 655,
     "y": 365,
     "z": 0,
-    "height": 335,
     "width": 605,
+    "height": 335,
     "tabOrder": 4305
   },
   "visual": {
@@ -28,6 +28,7 @@
               },
               "queryRef": "FactTransactions.merchant_name",
               "nativeQueryRef": "merchant_name",
+              "displayName": "Merchant",
               "active": true
             }
           ]
@@ -46,7 +47,8 @@
                 }
               },
               "queryRef": "FactTransactions.So giao dich",
-              "nativeQueryRef": "So giao dich"
+              "nativeQueryRef": "So giao dich",
+              "displayName": "Số giao dịch"
             }
           ]
         }
@@ -66,7 +68,8 @@
             },
             "direction": "Descending"
           }
-        ]
+        ],
+        "isDefaultSort": false
       }
     },
     "visualContainerObjects": {
@@ -91,7 +94,29 @@
         }
       ]
     },
-    "drillFilterOtherVisuals": true
+    "drillFilterOtherVisuals": true,
+    "objects": {
+      "categoryAxis": [
+        {
+          "properties": {
+            "showAxisTitle": {
+              "expr": {
+                "Literal": {
+                  "Value": "false"
+                }
+              }
+            },
+            "maxMarginFactor": {
+              "expr": {
+                "Literal": {
+                  "Value": "50L"
+                }
+              }
+            }
+          }
+        }
+      ]
+    }
   },
   "filterConfig": {
     "filters": [
@@ -190,20 +215,6 @@
             }
           ]
         }
-      },
-      {
-        "name": "ae1fb12221f24fc50b0e",
-        "field": {
-          "Measure": {
-            "Expression": {
-              "SourceRef": {
-                "Entity": "FactTransactions"
-              }
-            },
-            "Property": "So giao dich"
-          }
-        },
-        "type": "Advanced"
       }
     ]
   }

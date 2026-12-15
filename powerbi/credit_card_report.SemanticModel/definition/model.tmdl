@@ -6,20 +6,7 @@ model Model
 		legacyRedirects
 		returnErrorValuesAsNull
 
-annotation PBI_QueryOrder = ["FactTransactions","NguonDuLieu"]
-
-annotation __PBI_TimeIntelligenceEnabled = 1
-
-annotation PBI_ProTooling = ["DevMode"]
+annotation __PBI_TimeIntelligenceEnabled = 0
 
 ref table FactTransactions
 ref table DimDate
-ref table DateTableTemplate_7469c55b-805b-4624-8bb3-f19486356510
-ref table LocalDateTable_6d62c8ef-d345-46bd-ad55-2ed632888273
-ref table LocalDateTable_7b13ecf0-fd14-46bc-a2e4-2d85e89a4005
-ref table LocalDateTable_66605ce4-46f0-4482-b92c-200e5c22e6fb
-ref table LocalDateTable_e5e72a6f-6685-417f-ad00-ef110af684fe
-ref table LocalDateTable_ba0574c9-926a-400b-9dcc-e14bab7caaed
-
-ref cultureInfo en-US
-
