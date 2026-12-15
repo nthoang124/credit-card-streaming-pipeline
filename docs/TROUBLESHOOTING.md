@@ -1,6 +1,6 @@
 # Xử lý lỗi thường gặp
 
-Cập nhật 01/12/2026. Các lỗi dưới đây đã gặp thực tế khi dựng và chạy dự án. Lệnh chạy từ gốc repo; lệnh `make` có lệnh `docker compose` tương ứng ở [ARCHITECTURE.md](ARCHITECTURE.md) mục 4 "Lệnh chạy".
+Cập nhật 15/12/2026. Các lỗi dưới đây đã gặp thực tế khi dựng và chạy dự án. Lệnh chạy từ gốc repo; lệnh `make` có lệnh `docker compose` tương ứng ở [ARCHITECTURE.md](ARCHITECTURE.md) mục 4 "Lệnh chạy".
 
 Bước đầu tiên khi có lỗi hạ tầng: chạy `make smoke` (hoặc `docker compose run --rm tools python scripts/smoke_test.py`). Script kiểm tra Kafka, WebHDFS, Spark, Airflow và in mục nào FAIL.
 
@@ -83,6 +83,20 @@ Kafka đang chạy nếu `make smoke` báo OK ở mục 1–2. Các nhầm lẫn
 
 - Container chưa chạy: `docker compose up -d kafka-ui`, xem log `docker compose logs kafka-ui`.
 - Kafka UI ở chế độ chỉ xem, nên không có nút tạo/xóa topic hay gửi message. Cần thì đổi `KAFKA_CLUSTERS_0_READONLY=false` trong `docker/kafka-ui/config/kafka-ui.env` rồi `docker compose up -d kafka-ui`.
+
+### Spark dừng với lỗi `Partition ...'s offset was changed from X to 0, some data may have been missed`
+
+**Nguyên nhân:** topic bắt đầu lại từ offset 0 nhưng checkpoint của Spark trên HDFS còn nhớ offset cũ. Trước 15/12/2026, Kafka ghi vào `/tmp` trong container thay vì volume `kafka-data`, nên mỗi lần tạo lại container là mất message. Bản sửa là `KAFKA_LOG_DIRS` trong `docker/kafka/config/kafka.env`.
+
+**Cách sửa:** dừng job Spark, đổi tên checkpoint cũ (dữ liệu đã xử lý trên HDFS không bị ảnh hưởng), rồi chạy lại `make stream`:
+
+```powershell
+docker exec cc-namenode hdfs dfs -mv /credit_card/checkpoints/transactions_v1 /credit_card/checkpoints/transactions_v1_cu
+```
+
+Job mới chỉ đọc message gửi **sau khi** nó khởi động (`startingOffsets=latest`), nên chạy producer sau khi job đã sẵn sàng.
+
+**Lần đầu `docker compose up` sau khi pull bản sửa này**, topic cũng bắt đầu lại từ 0, nên mỗi máy đã từng chạy Spark cần làm bước trên một lần.
 
 ## 4. Docker
 
