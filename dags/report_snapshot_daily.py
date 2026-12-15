@@ -14,7 +14,7 @@ from airflow.models.param import Param
     catchup=False,
     max_active_runs=1,
     # Retry build_snapshot sinh snapshot_id mới; publish dùng id lấy từ XCom nên vẫn khớp.
-    default_args={"retries": 2, "retry_delay": pendulum.duration(minutes=5)},
+    default_args={"retries": 2, "retry_delay": pendulum.duration(seconds=30)},
     params={"run_id": Param(None, type=["null", "string"])},
     tags=["credit_card"],
 )

@@ -154,7 +154,7 @@ Cập nhật 14/12/2026. Bằng chứng chạy thật: [evidence_d5.md](evidence
 | 2 DAG | ✅ Đã bật, lịch 00:05 và 00:30 (Asia/Ho_Chi_Minh) | D |
 | `exchange_rate.service.get_or_fetch()` | ✅ API, dự phòng scraping (B3, B4) | B |
 | `export.snapshot.*` | ✅ `resolve_inputs`, `build_snapshot`, `publish` (D2–D4) | D |
-| Retry của `report_snapshot_daily` | ✅ `retries=2`, `retry_delay=5 phút` | D |
+| Retry của `report_snapshot_daily` | ✅ `retries=2`, `retry_delay=30 giây` | D |
 | `snapshot_id` | Sinh trong `build_snapshot` bằng `now()`, nên retry task này sẽ ra id mới. Chấp nhận được vì `publish` dùng id từ XCom. Ghi chú để không nhầm khi đối soát | D |
 
 ## 7. Vận hành
