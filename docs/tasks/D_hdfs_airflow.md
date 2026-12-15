@@ -23,7 +23,7 @@ Kế hoạch chung: [TASKS.md](TASKS.md) · Nhánh git: `feat/airflow-export`
 
 | ID | Việc | Hạn | Phụ thuộc | Xong khi | Trạng thái |
 |---|---|---|---|---|---|
-| D1 | Kiểm tra Power BI trên Windows đọc được WebHDFS: thêm `127.0.0.1 datanode` vào hosts của Windows, mở file thử | 02/12 | – | Power BI mở được 1 file CSV thử trên HDFS. **Làm sớm nhất, đây là rủi ro lớn nhất** | ⬜ cần làm tay trên Windows (C4 đã đọc được HDFS) |
+| D1 | Kiểm tra Power BI trên Windows đọc được WebHDFS: thêm `127.0.0.1 datanode` vào hosts của Windows, mở file thử | 02/12 | – | Power BI mở được 1 file CSV thử trên HDFS. **Làm sớm nhất, đây là rủi ro lớn nhất** | ✅ qua C4: Power BI đọc `reports/published/transactions.csv` qua WebHDFS (tham số `NguonDuLieu = HDFS`, khớp `manifest.json`) |
 | D2 | `snapshot.resolve_inputs`: liệt kê part-file accepted đã commit, bỏ `_spark_metadata` và `_temporary`. Thử bằng cách chép fixture A0 lên HDFS thành vài part-file theo `run_id=`/`ingestion_date=` | 05/12 | A0 | Trả đúng danh sách file với dữ liệu thử | ✅ |
 | D3 | `snapshot.build_snapshot`: gộp, loại trùng `event_id`, thêm `snapshot_id` và `snapshot_cutoff`, ghi 1 file CSV + `manifest.json` vào staging. Làm trên fixture, chạy lại với dữ liệu thật khi có A5 | 09/12 | D2, A5 | Số dòng và tổng VND khớp manifest và khớp số mong đợi của fixture | ✅ `build_snapshot`, `tests/test_snapshot.py` |
 | D4 | `snapshot.publish`: chép sang `snapshots/`, đổi tên vào `published/` (giữ `transactions.prev.csv`), đọc lại để đối chiếu | 09/12 | D3 | Lỗi giữa chừng thì `published/` vẫn còn bản cũ hoàn chỉnh | ✅ `publish`, khôi phục `*.prev.*` khi lỗi |
