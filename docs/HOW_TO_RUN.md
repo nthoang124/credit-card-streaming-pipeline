@@ -135,7 +135,7 @@ docker exec cc-airflow airflow dags unpause report_snapshot_daily
 
 Chạy tay khi demo, chỉ định `run_id`:
 
-- **Mọi máy (khuyên dùng):** UI Airflow → DAG `report_snapshot_daily` → nút ▶ **Trigger DAG w/ config** → nhập `{"run_id": "run_20261208_090000_a1b2c3"}`.
+- **Mọi máy (khuyên dùng):** UI Airflow → DAG `report_snapshot_daily` → nút ▶ **Trigger DAG w/ config** → ô `run_id` chỉ nhập `run_20261208_090000_a1b2c3`. Không dán JSON `{"run_id": ...}` vào ô này: DAG sẽ nhận cả chuỗi JSON làm `run_id` và báo `Không có run_id=...`. Ô **Configuration JSON** bên dưới tự cập nhật theo.
 - **bash / zsh:**
   ```bash
   docker exec cc-airflow airflow dags trigger report_snapshot_daily -c '{"run_id": "run_20261208_090000_a1b2c3"}'

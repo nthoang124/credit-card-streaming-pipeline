@@ -22,14 +22,14 @@ Kế hoạch chung: [TASKS.md](TASKS.md) · Nhánh git: `feat/streaming`
 
 | ID | Việc | Hạn | Phụ thuộc | Xong khi | Trạng thái |
 |---|---|---|---|---|---|
-| A0 | Tạo dữ liệu giả `data/fixtures/accepted_sample.csv`: khoảng 50 dòng, đúng `PUBLISHED_COLUMNS` (chốt cùng C, D trong ngày). Có đủ: nhiều merchant/city, nhiều ngày-tháng-năm, merchant_name âm, giao dịch online (city `ONLINE`, state rỗng), 2 `run_id`, vài `event_id` trùng để test loại trùng | 02/12 | Chốt `PUBLISHED_COLUMNS` | C và D dùng được từ 03/12. Kèm 1 dòng ghi tổng số dòng và tổng VND mong đợi | ⬜ |
-| A1 | Điều phối M0: rà `schemas.py`, chốt quy tắc Amount âm / Errors? / city trống, ghi vào PROJECT.md | 02/12 | B1 | Có commit cập nhật tài liệu, 4 người đồng ý | ⬜ |
-| A2 | `src/streaming/job.py`: đọc Kafka, parse JSON theo `event_spark_schema()`, in ra console | 03/12 | A1 | `make stream` in được sự kiện do producer gửi | ⬜ |
-| A3 | Phân loại theo thứ tự ưu tiên ở DATA_CONTRACT mục 4: INVALID_SCHEMA / INVALID_DATE / INVALID_AMOUNT / FRAUD / SOURCE_ERROR / ACCEPTED. Spark là nơi **duy nhất** kiểm tra nghiệp vụ | 05/12 | A2 | Mỗi sự kiện có đúng 1 trạng thái. Fraud không vào accepted. Ngày không tồn tại (vd 2002-02-30) vào rejected | ⬜ |
-| A4 | Join tỷ giá: đọc lại `reference/fx_rates` **trong mỗi micro-batch**, lấy bản ghi `fx_date` gần nhất ≤ `fx_date` sự kiện (chưa có bản ghi nào thì raise), tính `amount_vnd` HALF_UP bằng Decimal | 06/12 | A3, B3 | Ví dụ 10 USD × 25.000 = 250.000 VND đúng | ⬜ |
-| A5 | Ghi CSV qua `foreachBatch`: `processed/accepted`, `audit/rejected`, `audit/fraud`, partition `run_id` + `ingestion_date`, checkpoint HDFS | 08/12 | A4 | Có part-file trên HDFS, đủ cột như `ACCEPTED_COLUMNS` | ⬜ |
+| A0 | Tạo dữ liệu giả `data/fixtures/accepted_sample.csv`: khoảng 50 dòng, đúng `PUBLISHED_COLUMNS` (chốt cùng C, D trong ngày). Có đủ: nhiều merchant/city, nhiều ngày-tháng-năm, merchant_name âm, giao dịch online (city `ONLINE`, state rỗng), 2 `run_id`, vài `event_id` trùng để test loại trùng | 02/12 | Chốt `PUBLISHED_COLUMNS` | C và D dùng được từ 03/12. Kèm 1 dòng ghi tổng số dòng và tổng VND mong đợi | ✅ `data/fixtures/accepted_sample.csv` |
+| A1 | Điều phối M0: rà `schemas.py`, chốt quy tắc Amount âm / Errors? / city trống, ghi vào PROJECT.md | 02/12 | B1 | Có commit cập nhật tài liệu, 4 người đồng ý | ✅ PROJECT.md mục 5, DATA_CONTRACT mục 6 |
+| A2 | `src/streaming/job.py`: đọc Kafka, parse JSON theo `event_spark_schema()`, in ra console | 03/12 | A1 | `make stream` in được sự kiện do producer gửi | ✅ `src/streaming/job.py` |
+| A3 | Phân loại theo thứ tự ưu tiên ở DATA_CONTRACT mục 4: INVALID_SCHEMA / INVALID_DATE / INVALID_AMOUNT / FRAUD / SOURCE_ERROR / ACCEPTED. Spark là nơi **duy nhất** kiểm tra nghiệp vụ | 05/12 | A2 | Mỗi sự kiện có đúng 1 trạng thái. Fraud không vào accepted. Ngày không tồn tại (vd 2002-02-30) vào rejected | ✅ `src/streaming/classification.py` |
+| A4 | Join tỷ giá: đọc lại `reference/fx_rates` **trong mỗi micro-batch**, lấy bản ghi `fx_date` gần nhất ≤ `fx_date` sự kiện (chưa có bản ghi nào thì raise), tính `amount_vnd` HALF_UP bằng Decimal | 06/12 | A3, B3 | Ví dụ 10 USD × 25.000 = 250.000 VND đúng | ✅ `src/streaming/exchange_rate.py` |
+| A5 | Ghi CSV qua `foreachBatch`: `processed/accepted`, `audit/rejected`, `audit/fraud`, partition `run_id` + `ingestion_date`, checkpoint HDFS | 08/12 | A4 | Có part-file trên HDFS, đủ cột như `ACCEPTED_COLUMNS` | ✅ `src/streaming/storage.py` |
 | ~~A6~~ | *Bỏ (01/12): không còn pending_fx, Spark dùng tỷ giá gần nhất* | – | – | – | – |
-| A7 | Kiểm tra kết quả đối soát từ script B9: giải thích mọi chênh lệch, đối chiếu với snapshot của D | 12/12 | B9, D3 | Có bảng đối soát trong `docs/`, tổng sự kiện = accepted + fraud + rejected theo `run_id` | ⬜ |
+| A7 | Kiểm tra kết quả đối soát từ script B9: giải thích mọi chênh lệch, đối chiếu với snapshot của D | 12/12 | B9, D3 | Có bảng đối soát trong `docs/`, tổng sự kiện = accepted + fraud + rejected theo `run_id` | ✅ [evidence_a7.md](../evidence_a7.md) |
 | ~~A8~~ | *Đã chuyển cho B (B8) theo quyết định M0: hàm chuẩn hóa nằm phía producer* | – | – | – | – |
 | X1 | Viết phần Spark trong báo cáo | 12/12 | | | ⬜ |
 | X4 | Nộp Moodle | 16/12 | | | ⬜ |

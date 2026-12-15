@@ -71,7 +71,7 @@ User,Card,Year,Month,Day,Time,Amount,Use Chip,Merchant Name,Merchant City,Mercha
 | Use Chip | `use_chip` | Giữ nguyên |
 | Merchant Name | `merchant_name` | Giữ nguyên chuỗi, có thể âm |
 | Merchant City, Merchant State | `merchant_city`, `merchant_state` | Rỗng thành `null`. Giao dịch online có city = `ONLINE`, state rỗng |
-| Zip | `zip` | Chuỗi, bỏ đuôi `.0` (`91750.0` → `91750`) |
+| Zip | `zip` | Chuỗi, bỏ đuôi `.0` (`91750.0` → `91750`); toàn chữ số mà ngắn hơn 5 ký tự thì đệm số 0 đầu (`8053.0` → `08053`) |
 | MCC | `mcc` | Chuỗi |
 | Errors? | `errors` | Rỗng thành `null` |
 | Is Fraud? | `is_fraud` | `Yes` → `true`, `No` → `false`, giá trị khác → `null` (Spark gán lỗi) |
@@ -305,7 +305,7 @@ Producer vẫn đổi dòng CSV sang định dạng sự kiện (mục 3.1), nh�
 | `transaction_date` | Ghép `Year-Month-Day` thành `YYYY-MM-DD` (đệm số 0, **không** kiểm tra ngày có tồn tại) | Gửi nguyên văn `"<Year>-<Month>-<Day>"` |
 | `transaction_time` | `HH:mm` → `HH:mm:ss` | Gửi nguyên văn |
 | `amount_usd` | Bỏ `$` và dấu phẩy, giữ dấu âm | Gửi nguyên văn |
-| `zip` | Bỏ đuôi `.0` | Gửi nguyên văn |
+| `zip` | Bỏ đuôi `.0`, đệm số 0 đầu cho đủ 5 số nếu toàn chữ số | Gửi nguyên văn |
 | Trường chuỗi rỗng | → `null` | – |
 | `is_fraud` | `Yes` → `true`, `No` → `false` | `null` (Spark gán `INVALID_SCHEMA`) |
 

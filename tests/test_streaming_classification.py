@@ -2,7 +2,6 @@ import json
 
 from streaming.classification import classify_messages
 
-
 BASE_EVENT = {
     "schema_version": 1,
     "event_id": "event-1",

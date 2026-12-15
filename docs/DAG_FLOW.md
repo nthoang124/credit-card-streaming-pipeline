@@ -145,15 +145,17 @@ Chỉ truyền metadata qua XCom (XCom lưu trong DB của Airflow). Dữ liệu
 | `report_snapshot_daily` có cần chờ `fx_rate_daily`? | **Không**. Snapshot chỉ đọc accepted đã có `fx_rate`. Không cần sensor giữa 2 DAG |
 | Power BI cần file mới | Refresh tay sau khi DAG báo thành công |
 
-## 6. Hiện trạng code và việc còn lại
+## 6. Hiện trạng code
 
-| Mục | Hiện trạng | Việc cần làm | Người |
-|---|---|---|---|
-| Khung 2 DAG | Đã có, đang **tạm dừng** khi tạo | Bật trên UI khi logic xong (D5) | D |
-| `exchange_rate.service.get_or_fetch()` | Chưa có | B3 | B |
-| `export.snapshot.*` | Stub `NotImplementedError` | D2–D4 | D |
-| Retry của `report_snapshot_daily` | Chưa đặt | 🟨 Đề xuất `retries=2`, `retry_delay=5 phút` | D |
-| `snapshot_id` | Sinh trong `build_snapshot` bằng `now()`, nên retry task này sẽ ra id mới | Chấp nhận được vì `publish` dùng id từ XCom. Ghi chú để không nhầm khi đối soát | D |
+Cập nhật 14/12/2026. Bằng chứng chạy thật: [evidence_d5.md](evidence_d5.md).
+
+| Mục | Hiện trạng | Người |
+|---|---|---|
+| 2 DAG | ✅ Đã bật, lịch 00:05 và 00:30 (Asia/Ho_Chi_Minh) | D |
+| `exchange_rate.service.get_or_fetch()` | ✅ API, dự phòng scraping (B3, B4) | B |
+| `export.snapshot.*` | ✅ `resolve_inputs`, `build_snapshot`, `publish` (D2–D4) | D |
+| Retry của `report_snapshot_daily` | ✅ `retries=2`, `retry_delay=30 giây` | D |
+| `snapshot_id` | Sinh trong `build_snapshot` bằng `now()`, nên retry task này sẽ ra id mới. Chấp nhận được vì `publish` dùng id từ XCom. Ghi chú để không nhầm khi đối soát | D |
 
 ## 7. Vận hành
 

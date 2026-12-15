@@ -11,7 +11,9 @@ from test_streaming_classification import BASE_EVENT
 
 
 def test_writes_all_outputs_and_retries_partial_batch(spark, tmp_path, monkeypatch):
-    monkeypatch.setattr(storage, "settings", replace(storage.settings, hdfs_base_path=str(tmp_path)))
+    monkeypatch.setattr(
+        storage, "settings", replace(storage.settings, hdfs_base_path=str(tmp_path))
+    )
     rates = tmp_path / "reference/fx_rates/fx_date=2026-12-04"
     rates.mkdir(parents=True)
     (rates / "rate.json").write_text(json.dumps({

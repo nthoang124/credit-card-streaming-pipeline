@@ -1,9 +1,10 @@
 """Phân loại giao dịch trước khi quy đổi tiền và ghi HDFS."""
 
-from pyspark.sql import DataFrame, functions as F, types as T
+from pyspark.sql import DataFrame
+from pyspark.sql import functions as F
+from pyspark.sql import types as T
 
 from common.schemas import SCHEMA_VERSION, event_spark_schema
-
 
 REQUIRED_TEXT_FIELDS = (
     "event_id",

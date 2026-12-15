@@ -353,7 +353,7 @@ Tỷ lệ fraud = số sự kiện fraud / tổng sự kiện có nhãn fraud h�
 
 ## 12. Cấu trúc thư mục dự án
 
-Cập nhật 01/12/2026 theo repo thực tế. Các mục đánh dấu *(sẽ tạo)* là file do task trong [tasks/TASKS.md](tasks/TASKS.md) tạo ra, chưa có trong repo. Chi tiết vai trò từng thành phần: [ARCHITECTURE.md](ARCHITECTURE.md).
+Cập nhật 14/12/2026 theo repo thực tế. Chi tiết vai trò từng thành phần: [ARCHITECTURE.md](ARCHITECTURE.md).
 
 ```text
 credit-card-streaming-pipeline/
@@ -384,17 +384,17 @@ credit-card-streaming-pipeline/
 │       └── Dockerfile                 # Python 3.10 cho producer, tỷ giá, smoke test, pytest
 ├── src/                               # Code Python, mount vào Spark và Airflow
 │   ├── common/                        # config.py, schemas.py – hợp đồng dùng chung (A)
-│   ├── producer/                      # main.py (sẽ tạo – B2) (B)
-│   ├── exchange_rate/                 # models.py, scraper.py; api.py, service.py (sẽ tạo – B3) (B)
-│   ├── streaming/                     # job.py (sẽ tạo – A2) (A)
+│   ├── producer/                      # main.py (B)
+│   ├── exchange_rate/                 # models.py, api.py, scraper.py, service.py (B)
+│   ├── streaming/                     # job.py, classification.py, exchange_rate.py, storage.py (A)
 │   └── export/                        # snapshot.py – tạo và công bố snapshot (D)
 ├── dags/                              # fx_rate_daily.py, report_snapshot_daily.py (D)
 ├── data/
 │   ├── samples/                       # transactions_sample.csv – 24 dòng mẫu từ đề bài
-│   └── fixtures/                      # accepted_sample.csv (sẽ tạo – A0)
+│   └── fixtures/                      # accepted_sample.csv (A0)
 ├── tests/                             # pytest, mỗi khối một file test_<khối>.py; conftest.py có fixture spark
 │                                      # test_streaming*.py chạy bằng make test-spark, còn lại make test
-├── powerbi/                           # credit_card_report.pbix, bảng tính tay (sẽ tạo – C)
+├── powerbi/                           # credit_card_report.pbip, bang_tinh_tay_C2.xlsx (C)
 ├── scripts/
 │   └── smoke_test.py                  # kiểm tra Kafka, WebHDFS, Spark, Airflow (container tools)
 └── docs/
@@ -406,8 +406,8 @@ credit-card-streaming-pipeline/
     ├── HOW_TO_RUN.md                  # Hướng dẫn chạy từng bước, lệnh docker compose và make
     ├── TROUBLESHOOTING.md             # Xử lý lỗi thường gặp (Power BI, hosts, Docker, Airflow, test)
     ├── tasks/                         # TASKS.md + file task của A, B, C, D
-    ├── analysis.md                    (sẽ tạo – C7)
-    └── demo_checklist.md              (sẽ tạo – D7)
+    ├── analysis.md                    # Phân tích (*) 10 câu (C, B)
+    └── demo_checklist.md              # Checklist và kịch bản demo (D)
 ```
 
 ### Khác với bản đề xuất ban đầu
