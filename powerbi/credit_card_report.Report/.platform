@@ -1,0 +1,11 @@
+{
+  "$schema": "https://developer.microsoft.com/json-schemas/fabric/gitIntegration/platformProperties/2.0.0/schema.json",
+  "metadata": {
+    "type": "Report",
+    "displayName": "credit_card_report"
+  },
+  "config": {
+    "version": "2.0",
+    "logicalId": "31a61019-3648-42c2-bfcd-ffd92a1c6a83"
+  }
+}

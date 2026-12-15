@@ -82,23 +82,22 @@ Cutoff snapshot = MAX ( FactTransactions[snapshot_cutoff] )
 
 | Vị trí | Visual | Trường |
 |---|---|---|
-| Hàng trên | 4 Card | `So giao dich`, `Tong VND`, `Gia tri trung binh VND`, `Snapshot dang xem` (thêm `Cutoff snapshot` dưới dạng card nhỏ) |
-| Cột trái | Slicer | `FactTransactions[run_id]`, `DimDate[Nam]`, `DimDate[Thang]`, `DimDate[Date]` (kiểu Between) |
-| Giữa | Clustered bar chart "Top 10 merchant theo tổng VND" | Y: `merchant_name`, X: `Tong VND`; Filters → `merchant_name` → Top N = 10 theo `Tong VND` |
-| Giữa | Column chart "Theo tháng" | X: `DimDate[Thang]`, Y: `So giao dich`, `Tong VND` (hoặc Line and column) |
-| Dưới | Matrix "Thống kê merchant theo ngày, tháng, năm" (đúng yêu cầu đề) | Rows: `merchant_name`; Columns: `DimDate[Nam]` → `Thang` → `Date` (bật drill down); Values: `So giao dich`, `Tong VND` |
+| Hàng trên | 5 Card | `So giao dich`, `Tong VND`, `Tong USD`, `Gia tri trung binh VND`, `Snapshot dang xem` |
+| Hàng hai | 4 Slicer (rê chuột lên bộ lọc, bấm hình cục tẩy để xóa) | `run_id`, `DimDate[Nam]`, `DimDate[Thang]`, `DimDate[Date]` (kiểu Between) |
+| Trái | Bar chart "Top 10 merchant theo tổng VND" | Y: `merchant_name`, X: `Tong VND`, lọc Top N = 10 |
+| Phải trên | Column chart "Tổng VND theo tháng" | X: `DimDate[Thang]`, Y: `Tong VND` |
+| Phải dưới | Matrix "Merchant theo năm, tháng, ngày" (đúng yêu cầu đề) | Rows: `merchant_name` → `Nam` → `Thang` → `Date` (bấm + để mở); Values: `So giao dich`, `Tong VND` |
 
-**Trang "Phân tích"** (hình cho câu 1, 2, 3, 6, 8; số liệu và nhận xét trong `docs/analysis.md`)
+**Trang "Phân tích"** (số liệu và nhận xét trong `docs/analysis.md`)
 
 | Câu | Visual |
 |---|---|
 | 1 | Column chart X: `gio`, Y: `So giao dich` |
-| 2 | Bar chart Y: `merchant_city`, X: `Tong VND` (Top 10). Thêm `merchant_state` vào tooltip: cùng tên thành phố có thể ở nhiều bang |
+| 2 | Bar chart Top 10 `merchant_city` theo `Tong VND` |
 | 3 | Bar chart Top 10 `merchant_name` theo `So giao dich` |
-| 6 | Scatter: X `gio`, Y `amount_usd` (Values: `event_id`), hoặc Filters `amount_usd` ≥ ngưỡng P95 trong `docs/analysis.md` |
-| 8 | Clustered column X: `DimDate[Loai ngay]`, Y: `So giao dich`, `Gia tri trung binh VND` |
+| 8 | Column chart X: `DimDate[Loai ngay]`, Y: `Gia tri trung binh VND` |
 
-Câu 4, 7 cần cả giao dịch fraud và lỗi, không có trong `transactions.csv` (chỉ accepted). Số liệu hai câu này tính bằng `scripts/analyze_c.py` trên CSV nguồn, ghi trong `docs/analysis.md`.
+Câu 6 xem hình trong `docs/analysis.md`. Câu 4, 7 cần cả giao dịch fraud và lỗi, không có trong `transactions.csv` (chỉ accepted). Số liệu hai câu này tính bằng `scripts/analyze_c.py` trên CSV nguồn, ghi trong `docs/analysis.md`.
 
 ## 5. Kiểm tra khớp bảng tính tay (tiêu chí xong C3)
 
@@ -135,4 +134,5 @@ docker exec cc-namenode hdfs dfs -cat /credit_card/reports/published/manifest.js
 
 Kết quả chạy thử 14/12/2026 (24 dòng `data/samples/transactions_sample.csv`, `run_20261214_202816_c4demo`): HDFS có 23 accepted, 1 rejected (SOURCE_ERROR), 0 fraud. Power BI đọc snapshot `20261214_203059`: 23 giao dịch, 45.199.536 VND, khớp `manifest.json`.
 
+Kết quả với **dữ liệu đầy đủ** 15/12/2026 (19.963 dòng `data/User0_credit_card_transactions.csv`, `run_20261215_123909_c5full`, DAG trigger tay): HDFS có 19.362 accepted, 574 SOURCE_ERROR, 27 fraud. Power BI đọc snapshot `20261215_124108`: 19.362 giao dịch, 40.319.325.833 VND, khớp `manifest.json`.
 > Lần chạy thử trên gọi thẳng `export.snapshot.resolve_inputs/build_snapshot/publish` với cutoff = lúc chạy, vì khi đó DAG chạy tay còn lấy cutoff = `data_interval_end` = 00:30 gần nhất và bỏ sót dữ liệu xử lý sau mốc đó. Đã sửa ở commit `bc6694c`: trigger tay nay dùng lúc trigger làm cutoff, nên chạy DAG như bình thường (DAG_FLOW.md mục 4).

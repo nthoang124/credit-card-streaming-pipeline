@@ -6,5 +6,7 @@ model Model
 		legacyRedirects
 		returnErrorValuesAsNull
 
+annotation __PBI_TimeIntelligenceEnabled = 0
+
 ref table FactTransactions
 ref table DimDate
