@@ -115,12 +115,10 @@ Kiểm tra code: `docker compose run --rm tools pytest -q` (hoặc `make test`),
 │   ├── exchange_rate/  # tỷ giá API + scraping (B)
 │   ├── streaming/      # Spark Structured Streaming (A)
 │   └── export/         # snapshot cho Power BI (D)
-├── dags/               # fx_rate_daily, report_snapshot_daily (D)
-├── data/
-│   ├── samples/        # 24 dòng CSV mẫu
-│   └── fixtures/       # accepted_sample.csv cho test snapshot, Power BI
-├── powerbi/            # dự án Power BI (.pbip), bảng tính tay C2
-├── scripts/            # smoke test, đối soát, phân tích, kiểm tra CSV
+├── dags/               # DAG Airflow
+├── data/User0_credit_card_transactions.csv  # CSV đề bài, 19.963 dòng
+├── data/samples/       # 24 dòng CSV mẫu
+├── scripts/            # smoke_test.py
 ├── tests/              # pytest (test_streaming*.py chạy trong Spark)
 └── docs/               # thiết kế, hướng dẫn, bằng chứng, phân tích
 ```

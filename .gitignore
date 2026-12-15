@@ -13,6 +13,7 @@ build/
 # Dữ liệu runtime
 data/raw/
 data/*.csv
+!data/User0_credit_card_transactions.csv
 !data/samples/
 checkpoints/
 spark-warehouse/
