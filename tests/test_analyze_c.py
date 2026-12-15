@@ -3,7 +3,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from common.schemas import SOURCE_COLUMNS
-from scripts.analyze_c import analyze, load, main
+from scripts.analyze_c import analyze, fraud_episodes, load, main, rule_table
 
 ROWS = [
     # User,Card,Year,Month,Day,Time,Amount,Use Chip,Merchant,City,State,Zip,MCC,Errors?,Is Fraud?
@@ -48,3 +48,27 @@ def test_main_writes_file(tmp_path: Path) -> None:
     assert main(["--csv", str(_csv(tmp_path)), "--out", str(out)]) == 0
     assert out.read_text(encoding="utf-8").startswith("# Phân tích (*)")
     assert main(["--csv", str(tmp_path / "khong_co.csv")]) == 1
+
+
+def test_fraud_episodes_and_rules(tmp_path: Path) -> None:
+    def row(y: int, m: int, d: int, t: str, chip: str, merchant: str, fraud: str) -> str:
+        return f"0,0,{y},{m},{d},{t},$9.00,{chip} Transaction,{merchant},ONLINE,,,5311,,{fraud}"
+
+    path = tmp_path / "src.csv"
+    path.write_text("\n".join([
+        ",".join(SOURCE_COLUMNS),
+        row(2010, 1, 1, "08:00", "Swipe", "A", "No"),
+        row(2012, 5, 1, "08:00", "Online", "A", "No"),  # online nhưng merchant cũ
+        row(2012, 6, 1, "08:00", "Online", "B", "Yes"),  # merchant mới đầu tiên
+        row(2012, 6, 2, "07:00", "Online", "C", "Yes"),  # merchant mới thứ hai trong 24 giờ
+        row(2012, 9, 1, "07:00", "Swipe", "A", "Yes"),  # cách > 30 ngày: đợt khác
+    ]) + "\n", encoding="utf-8")
+    txs, _ = load(path)
+    assert [len(e) for e in fraud_episodes([t for t in txs if t.status == "FRAUD"])] == [2, 1]
+    assert {r[0]: r[1:] for r in rule_table(txs)} == {
+        "Giá trị lớn (câu 6)": [4, "3/3", "75.00%"],  # mọi số tiền bằng nhau nên đều ≥ ngưỡng
+        "Giao dịch online": [3, "2/3", "66.67%"],
+        "Merchant mới với thẻ": [2, "2/3", "100.00%"],
+        "Online + merchant mới": [2, "2/3", "100.00%"],
+        "Online + merchant mới + đã có merchant mới khác trong 24 giờ": [1, "1/3", "100.00%"],
+    }

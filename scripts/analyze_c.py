@@ -16,7 +16,7 @@ import statistics
 import sys
 from collections import Counter, defaultdict
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, datetime, timedelta
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
 
@@ -26,12 +26,14 @@ RATE_FACTOR = 2  # "cao bất thường" = tỷ lệ ≥ 2 lần mức chung
 MIN_EVENTS = 30  # nhóm ít hơn số sự kiện này không xếp hạng tỷ lệ (cỡ mẫu nhỏ)
 LOW_HOUR_SHARE = Decimal("0.01")  # giờ chiếm < 1% giao dịch là giờ vắng bất thường
 LARGE_QUANTILE = 95  # "giá trị lớn" = từ phân vị 95 của số tiền dương trở lên
+EPISODE_GAP_DAYS = 30  # hai vụ fraud cách nhau > 30 ngày thuộc hai đợt khác nhau
+WARMUP_YEARS = 2  # bỏ các năm đầu khi thử luật "merchant mới": chưa đủ lịch sử mua
 
 
 @dataclass(frozen=True)
 class Tx:
-    day: date
-    hour: int
+    at: datetime
+    card: str
     amount: Decimal
     merchant: str
     city: str
@@ -39,6 +41,14 @@ class Tx:
     mcc: str
     use_chip: str
     status: str  # ACCEPTED | FRAUD | SOURCE_ERROR
+
+    @property
+    def day(self) -> date:
+        return self.at.date()
+
+    @property
+    def hour(self) -> int:
+        return self.at.hour
 
 
 def load(csv_path: Path) -> tuple[list[Tx], int]:
@@ -49,10 +59,12 @@ def load(csv_path: Path) -> tuple[list[Tx], int]:
         for row in csv.DictReader(handle):
             fraud = row["Is Fraud?"].strip()
             try:
-                day = date(int(row["Year"]), int(row["Month"]), int(row["Day"]))
-                hour = int(row["Time"].strip().split(":")[0])
+                hour, minute = (int(x) for x in row["Time"].strip().split(":"))
+                at = datetime(
+                    int(row["Year"]), int(row["Month"]), int(row["Day"]), hour, minute
+                )
                 amount = Decimal(row["Amount"].strip().replace("$", "").replace(",", ""))
-                if fraud not in ("Yes", "No") or not 0 <= hour <= 23 or not amount.is_finite():
+                if fraud not in ("Yes", "No") or not amount.is_finite():
                     raise ValueError
             except (ValueError, InvalidOperation):
                 skipped += 1
@@ -63,8 +75,9 @@ def load(csv_path: Path) -> tuple[list[Tx], int]:
                 else "ACCEPTED"
             )
             txs.append(Tx(
-                day, hour, amount, row["Merchant Name"].strip(), row["Merchant City"].strip(),
-                row["Merchant State"].strip(), row["MCC"].strip(), row["Use Chip"].strip(), status,
+                at, row["Card"].strip(), amount, row["Merchant Name"].strip(),
+                row["Merchant City"].strip(), row["Merchant State"].strip(), row["MCC"].strip(),
+                row["Use Chip"].strip(), status,
             ))
     return txs, skipped
 
@@ -107,6 +120,63 @@ def rate_table(events: list[Tx], key, overall: Decimal, label: str) -> list[str]
         note = f"\n_{small} nhóm có fraud nhưng dưới {MIN_EVENTS} sự kiện, không xếp hạng._"
         lines.insert(-1, note)
     return lines
+
+
+def large_cut(txs: list[Tx]) -> Decimal | None:
+    """Ngưỡng "giá trị lớn": phân vị LARGE_QUANTILE của số tiền dương trong giao dịch accepted."""
+    positive = [t.amount for t in txs if t.status == "ACCEPTED" and t.amount > 0]
+    if len(positive) < 2:
+        return None
+    return Decimal(str(statistics.quantiles(positive, n=100)[LARGE_QUANTILE - 1]))
+
+
+def fraud_episodes(frauds: list[Tx]) -> list[list[Tx]]:
+    """Gom các vụ fraud thành đợt: vụ sau cách vụ trước ≤ EPISODE_GAP_DAYS thì cùng đợt."""
+    out: list[list[Tx]] = []
+    for t in sorted(frauds, key=lambda t: t.at):
+        if out and t.at - out[-1][-1].at <= timedelta(days=EPISODE_GAP_DAYS):
+            out[-1].append(t)
+        else:
+            out.append([t])
+    return out
+
+
+def rule_table(txs: list[Tx]) -> list[list[object]]:
+    """Thử các luật cảnh báo trên dữ liệu đã có: số cảnh báo, số fraud bắt được, độ chính xác.
+
+    Chỉ dùng thông tin có trước giao dịch đang xét (merchant đã thấy trên thẻ, 24 giờ gần nhất).
+    """
+    if not txs:
+        return []
+    start = min(t.at for t in txs).year + WARMUP_YEARS
+    cut = large_cut(txs)
+    seen: defaultdict[str, set[str]] = defaultdict(set)
+    last_new: dict[str, datetime] = {}
+    hits: defaultdict[str, list[Tx]] = defaultdict(list)
+    for t in sorted(txs, key=lambda t: t.at):
+        online = t.use_chip.startswith("Online")
+        new = t.merchant not in seen[t.card]
+        burst = t.card in last_new and t.at - last_new[t.card] <= timedelta(hours=24)
+        if t.at.year >= start:
+            for name, hit in (
+                ("Giao dịch online", online),
+                ("Giá trị lớn (câu 6)", cut is not None and t.amount >= cut),
+                ("Merchant mới với thẻ", new),
+                ("Online + merchant mới", online and new),
+                ("Online + merchant mới + đã có merchant mới khác trong 24 giờ",
+                 online and new and burst),
+            ):
+                if hit:
+                    hits[name].append(t)
+        seen[t.card].add(t.merchant)
+        if new:
+            last_new[t.card] = t.at
+    total = sum(t.status == "FRAUD" for t in txs if t.at.year >= start)
+    rows = []
+    for name, found in sorted(hits.items(), key=lambda kv: -len(kv[1])):
+        n = sum(t.status == "FRAUD" for t in found)
+        rows.append([name, len(found), f"{n}/{total}", pct(n, len(found))])
+    return rows
 
 
 def analyze(txs: list[Tx], source: str, skipped: int) -> str:
@@ -199,27 +269,43 @@ def analyze(txs: list[Tx], source: str, skipped: int) -> str:
     out += rate_table(txs, lambda t: t.merchant, fraud_rate, "Merchant")
 
     # Câu 6: giao dịch giá trị lớn
-    positive = sorted(t.amount for t in acc if t.amount > 0)
     out += ["## Câu 6: Giao dịch giá trị lớn xảy ra khi nào, ở đâu", ""]
-    if len(positive) >= 2:
-        cut = Decimal(str(statistics.quantiles(positive, n=100)[LARGE_QUANTILE - 1]))
+    cut = large_cut(txs)
+    if cut is not None:
         large = [t for t in acc if t.amount >= cut]
         out += [f"Ngưỡng phân vị {LARGE_QUANTILE}: **≥ {usd(cut)} USD** → {len(large):,} giao dịch"
                 f" ({pct(len(large), n_acc)} số GD accepted).", ""]
         band = lambda h: f"{h // 3 * 3:02d}–{h // 3 * 3 + 2:02d}h"  # noqa: E731
         lb, ab = Counter(band(t.hour) for t in large), Counter(band(t.hour) for t in acc)
-        out += table(["Khung giờ", "GD lớn", "Tỷ trọng trong GD lớn", "Tỷ trọng trong mọi GD"],
-                     [[b, lb[b], pct(lb[b], len(large)), pct(ab[b], n_acc)] for b in sorted(ab)])
+        out += table(["Khung giờ", "GD lớn", "Tỷ trọng trong GD lớn", "Tỷ trọng trong mọi GD",
+                      "% GD của khung giờ là GD lớn"],
+                     [[b, lb[b], pct(lb[b], len(large)), pct(ab[b], n_acc), pct(lb[b], ab[b])]
+                      for b in sorted(ab)])
         lc = Counter(city_key(t) for t in large)
-        out += table(["Thành phố", "GD lớn", "Tỷ trọng"],
-                     [[f"`{c}`", n, pct(n, len(large))] for c, n in lc.most_common(5)])
+        ac, am = Counter(city_key(t) for t in acc), Counter(t.mcc for t in acc)
+        out += table(["Thành phố", "GD lớn", "Tỷ trọng", "% GD của nhóm là GD lớn"],
+                     [[f"`{c}`", n, pct(n, len(large)), pct(n, ac[c])]
+                      for c, n in lc.most_common(5)])
         lm = Counter(t.mcc for t in large)
-        out += table(["MCC", "GD lớn", "Tỷ trọng"],
-                     [[f"`{c}`", n, pct(n, len(large))] for c, n in lm.most_common(5)])
+        out += table(["MCC", "GD lớn", "Tỷ trọng", "% GD của nhóm là GD lớn"],
+                     [[f"`{c}`", n, pct(n, len(large)), pct(n, am[c])]
+                      for c, n in lm.most_common(5)])
 
     # Câu 7: xu hướng fraud
     out += ["## Câu 7: Xu hướng giao dịch fraud", ""]
     if frauds:
+        out += [f"**Theo đợt** (hai vụ cách nhau > {EPISODE_GAP_DAYS} ngày là hai đợt)", ""]
+        out += table(
+            ["Đợt", "Số fraud", "Theo thẻ", "Theo hình thức"],
+            [[f"{e[0].day:%d/%m/%Y} – {e[-1].day:%d/%m/%Y}", len(e),
+              ", ".join(f"card={k}: {n}" for k, n in Counter(t.card for t in e).most_common()),
+              ", ".join(f"{k.split()[0]}: {n}"
+                        for k, n in Counter(t.use_chip for t in e).most_common())]
+             for e in fraud_episodes(frauds)],
+        )
+        first_hits = sum(len({t.card for t in e}) for e in fraud_episodes(frauds))
+        out += [f"Nếu khóa thẻ ngay sau vụ đầu tiên của mỗi thẻ trong mỗi đợt, chặn được tối đa"
+                f" {len(frauds) - first_hits}/{len(frauds)} vụ.", ""]
         for title, key in (
             ("Hình thức dùng thẻ", lambda t: t.use_chip),
             ("Khung giờ", lambda t: f"{t.hour // 3 * 3:02d}–{t.hour // 3 * 3 + 2:02d}h"),
@@ -261,6 +347,15 @@ def analyze(txs: list[Tx], source: str, skipped: int) -> str:
         out += [f"Khoảng ngày: {first:%d/%m/%Y} – {last:%d/%m/%Y}.", ""]
         out += table(["Nhóm", "Số ngày lịch", "Số GD", "GD / ngày", "USD / ngày", "USD / GD",
                       "Tỷ lệ lỗi", "Tỷ lệ fraud"], rows8)
+
+    # Căn cứ cho câu 10: luật cảnh báo nào thực sự trúng fraud
+    out += ["## Thử luật cảnh báo fraud (căn cứ câu 10)", "",
+            f"Bỏ {WARMUP_YEARS} năm đầu vì chưa đủ lịch sử merchant."
+            " Luật chọn sau khi đã xem dữ liệu"
+            f" và chỉ có {len(frauds)}"
+            " vụ fraud, nên cần kiểm lại trên dữ liệu khác trước khi dùng.",
+            ""]
+    out += table(["Luật", "Số cảnh báo", "Fraud bắt được", "Độ chính xác"], rule_table(txs))
     return "\n".join(out)
 
 
