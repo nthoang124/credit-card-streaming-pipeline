@@ -1,5 +1,5 @@
 model Model
-	culture: en-US
+	culture: vi-VN
 	defaultPowerBIDataSourceVersion: powerBI_V3
 	sourceQueryCulture: en-US
 	dataAccessOptions
@@ -10,3 +10,7 @@ annotation __PBI_TimeIntelligenceEnabled = 0
 
 ref table FactTransactions
 ref table DimDate
+
+ref table Events
+ref table DimRun
+ref table DimHour

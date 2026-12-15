@@ -78,26 +78,27 @@ Cutoff snapshot = MAX ( FactTransactions[snapshot_cutoff] )
 
 ## 4. Trang báo cáo
 
-**Trang "Tổng quan" (C3)**
+| Trang | Nội dung |
+| --- | --- |
+| Tổng quan giao dịch | Số giao dịch thành công, doanh số VND và USD, giá trị bình quân; mã bản chụp và tín hiệu phát lại ở header. Ma trận từng đơn vị chấp nhận thẻ cho phép mở từ năm đến tháng và ngày để xem cả số giao dịch lẫn tổng VND. |
+| Phân tích thời gian | Heatmap giờ × thứ, giờ cao điểm và đường tham chiếu tỷ lệ lỗi (câu 1), giao dịch lớn theo giờ (câu 6), số lượng và giá trị theo ngày thường và cuối tuần (câu 8). |
+| Đơn vị chấp nhận thẻ và địa lý | Xếp hạng thành phố độc lập với KPI kênh trực tuyến (câu 2), theo doanh số và số giao dịch của từng đơn vị (câu 3), nơi có nhiều giao dịch giá trị lớn (câu 6). Phần đối chiếu dân số và vị trí nằm trong [báo cáo phân tích](../docs/analysis.md#câu-2-thành-phố-có-tổng-giá-trị-cao-nhất-liên-hệ-dân-số--vị-trí). |
+| Phân tích gian lận | Thành phố hoặc đơn vị có tỷ lệ vượt ngưỡng (câu 4) và xu hướng tỷ lệ theo năm, tháng, ngày cùng số vụ theo giờ (câu 7). Các biểu đồ tỷ lệ hiển thị nhóm có ít nhất 30 sự kiện và tỷ lệ ít nhất gấp đôi mức chung trong vùng lọc. |
+| Hành vi người dùng và cảnh báo | Chuỗi tối thiểu ba giao dịch có khoảng cách giữa hai giao dịch liền kề không quá 10 phút, tính trên từng người dùng và phiên (câu 5). So sánh tỷ lệ lỗi và gian lận theo người dùng, thẻ (câu 9) và các đề xuất vận hành (câu 10). |
 
-| Vị trí | Visual | Trường |
-|---|---|---|
-| Hàng trên | 5 Card | `So giao dich`, `Tong VND`, `Tong USD`, `Gia tri trung binh VND`, `Snapshot dang xem` |
-| Hàng hai | 4 Slicer (rê chuột lên bộ lọc, bấm hình cục tẩy để xóa) | `run_id`, `DimDate[Nam]`, `DimDate[Thang]`, `DimDate[Date]` (kiểu Between) |
-| Trái | Bar chart "Top 10 merchant theo tổng VND" | Y: `merchant_name`, X: `Tong VND`, lọc Top N = 10 |
-| Phải trên | Column chart "Tổng VND theo tháng" | X: `DimDate[Thang]`, Y: `Tong VND` |
-| Phải dưới | Matrix "Merchant theo năm, tháng, ngày" (đúng yêu cầu đề) | Rows: `merchant_name` → `Nam` → `Thang` → `Date` (bấm + để mở); Values: `So giao dich`, `Tong VND` |
+Thanh điều hướng và bộ lọc ngày, phiên có trên mỗi trang. Các bộ lọc chỉ áp dụng cho trang đang xem. Giữ Ctrl khi bấm nút điều hướng trong chế độ chỉnh sửa của Desktop.
 
-**Trang "Phân tích"** (số liệu và nhận xét trong `docs/analysis.md`)
+Doanh số chỉ lấy từ `FactTransactions`. Bảng `Events` kết hợp các giao dịch này với các file CSV trong hai nhánh audit HDFS, theo phiên và mốc chốt của bản chụp đang công bố. Nó dùng làm mẫu số tỷ lệ gian lận và tỷ lệ lỗi. Trường ngày gốc lọc cả hai bảng qua `DimDate`. Nhóm giá trị lớn bắt đầu từ phân vị 95 (exclusive) của số tiền USD dương trong các giao dịch thành công trong khoảng ngày và phiên đã chọn, với tối thiểu 20 giao dịch dương để tính phân vị.
 
-| Câu | Visual |
-|---|---|
-| 1 | Column chart X: `gio`, Y: `So giao dich` |
-| 2 | Bar chart Top 10 `merchant_city` theo `Tong VND` |
-| 3 | Bar chart Top 10 `merchant_name` theo `So giao dich` |
-| 8 | Column chart X: `DimDate[Loai ngay]`, Y: `Gia tri trung binh VND` |
+Với nguồn `Mau`, phần doanh số dùng fixture thành công. Kết quả lỗi và gian lận chỉ có ý nghĩa với nguồn HDFS có dữ liệu audit. Dữ liệu đề bài có một người dùng nên cần đọc kết quả người dùng cùng bảng theo thẻ. Các cảnh báo trên báo cáo là kết quả phân tích, chưa phải luật chặn giao dịch đang chạy trên Spark.
 
-Câu 6 xem hình trong `docs/analysis.md`. Câu 4, 7 cần cả giao dịch fraud và lỗi, không có trong `transactions.csv` (chỉ accepted). Số liệu hai câu này tính bằng `scripts/analyze_c.py` trên CSV nguồn, ghi trong `docs/analysis.md`.
+### Cách đọc chỉ số và phạm vi mẫu
+
+- Giờ cao điểm là giờ có số giao dịch thành công ít nhất gấp đôi bình quân trên 24 giờ của khoảng ngày và phiên đã chọn. Biểu đồ lỗi dùng tỷ lệ lỗi trên toàn bộ sự kiện, với ít nhất 30 sự kiện mỗi giờ. Đường tham chiếu lấy tỷ lệ lỗi toàn vùng chọn, không lấy trung bình đơn giản của các tỷ lệ từng giờ.
+- Tỷ trọng gian lận trực tuyến chia cho tất cả vụ gian lận. Tỷ lệ gian lận trực tuyến chia cho tất cả sự kiện trực tuyến. Bộ lọc thành phố/kênh áp dụng cho các chỉ số trên cùng trang.
+- Chuỗi tính theo người dùng và phiên trên lịch sử đã nạp. Khi lọc ngày, báo cáo đếm chuỗi có giao dịch chạm vùng lọc và giữ mốc bắt đầu, kết thúc của toàn chuỗi. Ô tỷ lệ ở bảng theo thẻ chỉ tô màu khi vượt mức chung và có ít nhất 100 sự kiện.
+- Power BI đọc riêng bản chụp đang công bố. Bản lịch sử và bản dự phòng không được cộng vào KPI. Cùng một dòng CSV phát lại ở phiên khác có mã sự kiện khác; chỉ số ở header phát hiện phần lặp theo cặp `source_file_id` và `source_row_number` nếu chúng cùng nằm trong vùng lọc. Cặp này không phát hiện nội dung giống nhau giữa hai file có dấu vân tay khác nhau. Báo cáo giữ nguyên nghiệp vụ đối soát theo phiên. Khi phân tích giao dịch gốc, chọn một phiên thay vì cộng các lần phát lại.
+- CSV đầy đủ có 19.963 sự kiện của đúng một người dùng, năm thẻ và không có dòng trùng nguyên văn. File demo là 24 dòng đầu, không phải mẫu ngẫu nhiên. Đề và lịch sử repo không mô tả phương pháp chọn người dùng này từ tập gốc, nên kết quả chỉ mô tả tập đã cung cấp. Tên thành phố và bang được dùng để xếp hạng; không có tọa độ điểm giao dịch được xác thực.
 
 ## 5. Kiểm tra khớp bảng tính tay (tiêu chí xong C3)
 
@@ -122,7 +123,7 @@ Mô hình có sẵn tham số **`NguonDuLieu`** (Home → Transform data → Edi
 | `HDFS` (mặc định) | `Hdfs.Files("http://localhost:9870/webhdfs/v1/credit_card/reports/published")`, lấy file `transactions.csv` |
 | `Mau` | `data/fixtures/accepted_sample.csv`, dùng khi đối chiếu bảng tính C2 (mục 5) |
 
-Lần đầu Power BI hỏi xác thực: chọn **Anonymous**. Chỉ lấy `transactions.csv`, không lấy `transactions.prev.csv` hay `manifest.json`.
+Lần đầu Power BI hỏi xác thực: chọn **Anonymous**. Bảng doanh số chỉ lấy `transactions.csv`. Bảng `Events` đọc thêm `manifest.json` để lấy phiên và mốc chốt, cùng CSV audit để tính lỗi và gian lận.
 
 Sau mỗi lần DAG chạy: bấm **Refresh**, đối chiếu card `Snapshot dang xem` và `Tong VND` với:
 

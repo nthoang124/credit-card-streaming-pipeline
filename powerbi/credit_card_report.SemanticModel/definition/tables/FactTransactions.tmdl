@@ -20,6 +20,72 @@ table FactTransactions
 	measure 'Cutoff snapshot' = MAX(FactTransactions[snapshot_cutoff])
 		formatString: dd/mm/yyyy hh:nn
 
+	measure 'Doanh số VND' = [Tong VND]
+		formatString: #,0 "₫"
+
+	measure 'Doanh số USD' = [Tong USD]
+		formatString: #,0.00 "USD"
+
+	measure 'Giá trị bình quân' = [Gia tri trung binh VND]
+		formatString: #,0 "₫"
+
+	measure 'Số ngày trong kỳ' = VAR StartDay = CALCULATE(MIN(FactTransactions[transaction_date]), REMOVEFILTERS(DimDate)) VAR EndDay = CALCULATE(MAX(FactTransactions[transaction_date]), REMOVEFILTERS(DimDate)) RETURN IF(NOT ISBLANK(StartDay), CALCULATE(COUNTROWS(DimDate), KEEPFILTERS(DimDate[Date] >= StartDay), KEEPFILTERS(DimDate[Date] <= EndDay)))
+		formatString: #,0
+
+	measure 'Giao dịch mỗi ngày' = DIVIDE([So giao dich], [Số ngày trong kỳ])
+		formatString: #,0.00
+
+	measure 'VND mỗi ngày' = DIVIDE([Tong VND], [Số ngày trong kỳ])
+		formatString: #,0 "₫"
+
+	measure 'Ngưỡng giao dịch lớn' = VAR Positive = CALCULATETABLE(FILTER(FactTransactions, FactTransactions[amount_usd] > 0), REMOVEFILTERS(FactTransactions[gio], FactTransactions[city_region]), REMOVEFILTERS(DimHour)) RETURN IF(COUNTROWS(Positive) >= 20, PERCENTILEX.EXC(Positive, FactTransactions[amount_usd], 0.95))
+		formatString: #,0.00 "USD"
+
+	measure 'Giao dịch giá trị lớn' = VAR P95 = [Ngưỡng giao dịch lớn] RETURN IF(NOT ISBLANK(P95), CALCULATE([So giao dich], KEEPFILTERS(FactTransactions[amount_usd] >= P95)))
+		formatString: #,0
+
+	measure 'Tỷ trọng giao dịch lớn' = DIVIDE([Giao dịch giá trị lớn], [So giao dich])
+		formatString: 0.00%
+
+	measure 'Doanh số tỷ VND' = DIVIDE([Tong VND], 1000000000)
+		formatString: #,0.00 "tỷ ₫"
+
+	measure 'Giá trị triệu VND' = DIVIDE([Gia tri trung binh VND], 1000000)
+		formatString: #,0.00 "triệu ₫"
+
+	measure 'Doanh số triệu VND' = DIVIDE([Tong VND], 1000000)
+		formatString: #,0.00 "triệu ₫"
+
+	measure 'Bản chụp và đối soát' = VAR SnapshotKey = SELECTEDVALUE(FactTransactions[snapshot_id]) VAR Replays = [Dòng nguồn lặp giữa phiên] RETURN IF(ISBLANK(SnapshotKey), "Không có bản chụp duy nhất", "Bản chụp " & SnapshotKey & IF(Replays > 0, " · " & FORMAT(Replays, "#,0", "vi-VN") & " dòng phát lại", ""))
+
+	measure 'Dòng nguồn lặp giữa phiên' = VAR Known = FILTER(FactTransactions, NOT ISBLANK(FactTransactions[source_file_id]) && NOT ISBLANK(FactTransactions[source_row_number])) VAR DistinctLines = SUMMARIZE(Known, FactTransactions[source_file_id], FactTransactions[source_row_number]) RETURN COALESCE(COUNTROWS(Known) - COUNTROWS(DistinctLines), 0)
+		formatString: #,0
+
+	measure 'Lưu lượng giờ chuẩn' = VAR TotalInScope = CALCULATE([So giao dich], ALLSELECTED(DimHour[Value])) RETURN DIVIDE(TotalInScope, COUNTROWS(ALLSELECTED(DimHour[Value])))
+		formatString: #,0
+
+	measure 'Giờ cao điểm' = VAR Baseline = [Lưu lượng giờ chuẩn] RETURN IF(Baseline > 0 && [So giao dich] >= Baseline * 2, [So giao dich])
+		formatString: #,0
+
+	measure 'Giờ thông thường' = IF(ISBLANK([Giờ cao điểm]), [So giao dich])
+		formatString: #,0
+
+	measure 'Doanh số trực tuyến' = CALCULATE([Doanh số tỷ VND], KEEPFILTERS(FactTransactions[city_region] = "Trực tuyến"))
+		formatString: #,0.00 "tỷ ₫"
+
+	measure 'Màu ô lưu lượng' = VAR Volume = [So giao dich] VAR MaxVolume = MAXX(CROSSJOIN(ALLSELECTED(DimDate[Ngày trong tuần], DimDate[Thu]), ALLSELECTED(DimHour[Value])), CALCULATE([So giao dich])) VAR Share = DIVIDE(Volume, MaxVolume, 0) RETURN IF(Volume > 0, SWITCH(TRUE(), Share >= 0.75, "#5EEAD4", Share >= 0.40, "#99F6E4", Share >= 0.15, "#CCFBF1", "#EAFBF8"), "#FFFFFF")
+
+	measure 'Doanh số tại thành phố' = CALCULATE([Doanh số tỷ VND], KEEPFILTERS(FactTransactions[city_region] <> "Trực tuyến"), KEEPFILTERS(FactTransactions[city_region] <> "(Không rõ)"), KEEPFILTERS(NOT ISBLANK(FactTransactions[city_region])))
+		formatString: #,0.00 "tỷ ₫"
+
+	measure 'Giao dịch lớn tại thành phố' = CALCULATE([Giao dịch giá trị lớn], KEEPFILTERS(FactTransactions[city_region] <> "Trực tuyến"), KEEPFILTERS(FactTransactions[city_region] <> "(Không rõ)"), KEEPFILTERS(NOT ISBLANK(FactTransactions[city_region])))
+		formatString: #,0
+
+	column city_region
+		dataType: string
+		summarizeBy: none
+		sourceColumn: city_region
+
 	column event_id
 		dataType: string
 		summarizeBy: none
@@ -164,7 +230,7 @@ table FactTransactions
 				let
 				    // Tham số NguonDuLieu: "HDFS" = snapshot đã publish (C4), "Mau" = fixture A0 để đối chiếu bảng tính C2
 				    FileCsv = if NguonDuLieu = "HDFS"
-				        then Hdfs.Files("http://localhost:9870/webhdfs/v1/credit_card/reports/published"){[Name = "transactions.csv"]}[Content]
+				        then PublishedFiles{[Name = "transactions.csv"]}[Content]
 				        else File.Contents("D:\credit-card-streaming-pipeline\data\fixtures\accepted_sample.csv"),
 				    Csv = Csv.Document(FileCsv, [Delimiter = ",", Encoding = 65001, QuoteStyle = QuoteStyle.Csv]),
 				    TieuDe = Table.PromoteHeaders(Csv, [PromoteAllScalars = false]),
@@ -177,6 +243,7 @@ table FactTransactions
 				    }, "en-US"),
 				    KhongRoThanhPho = Table.ReplaceValue(DatKieu, "", "(Không rõ)", Replacer.ReplaceValue, {"merchant_city"}),
 				    LoaiTrung = Table.Distinct(KhongRoThanhPho, {"event_id"}),
-				    Gio = Table.AddColumn(LoaiTrung, "gio", each Number.From(Text.Start([transaction_time], 2)), Int64.Type)
+				    Gio = Table.AddColumn(LoaiTrung, "gio", each Number.From(Text.Start([transaction_time], 2)), Int64.Type),
+				    KhuVuc = Table.AddColumn(Gio, "city_region", each if [merchant_city] = "ONLINE" then "Trực tuyến" else if [merchant_state] = null or [merchant_state] = "" then [merchant_city] else [merchant_city] & ", " & [merchant_state], type text)
 				in
-				    Gio
+				    KhuVuc

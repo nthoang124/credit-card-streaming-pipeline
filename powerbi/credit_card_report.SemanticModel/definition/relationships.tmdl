@@ -1,3 +1,23 @@
 relationship 7d1f0c3a-2b4e-4c59-9a61-0f3e5b8c2d11
 	fromColumn: FactTransactions.transaction_date
 	toColumn: DimDate.Date
+
+relationship 782dbb2b-c4fb-53c4-8879-1b73c4386050
+	fromColumn: Events.transaction_date
+	toColumn: DimDate.Date
+
+relationship 0c9be59b-c912-56a1-9273-5f2e68d6c0a5
+	fromColumn: Events.run_id
+	toColumn: DimRun.run_id
+
+relationship 7d4e3573-8a1e-503b-a250-609eb19232d4
+	fromColumn: FactTransactions.run_id
+	toColumn: DimRun.run_id
+
+relationship 57f59280-345f-4376-97bd-cd65083216fd
+	fromColumn: FactTransactions.gio
+	toColumn: DimHour.Value
+
+relationship 466d2a58-2418-4af2-9978-80aa27a26821
+	fromColumn: Events.transaction_hour
+	toColumn: DimHour.Value

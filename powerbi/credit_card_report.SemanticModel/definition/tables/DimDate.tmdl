@@ -47,18 +47,36 @@ table DimDate
 		isNameInferred
 		sourceColumn: [Loai ngay]
 
+	column 'Ngày trong tuần'
+		dataType: string
+		summarizeBy: none
+		isNameInferred
+		sourceColumn: [Ngày trong tuần]
+		sortByColumn: Thu
+
+	hierarchy 'Lịch giao dịch'
+		level 'Năm'
+			column: Nam
+		level 'Tháng'
+			column: Thang
+		level 'Ngày'
+			column: Date
+
 	partition DimDate = calculated
 		mode: import
 		source =
-				ADDCOLUMNS (
+				VAR StartDate = COALESCE(MIN(Events[transaction_date]), MIN(FactTransactions[transaction_date]), DATE(2000, 1, 1))
+				VAR EndDate = COALESCE(MAX(Events[transaction_date]), MAX(FactTransactions[transaction_date]), StartDate)
+				RETURN ADDCOLUMNS (
 				    CALENDAR (
-				        DATE ( YEAR ( MIN ( FactTransactions[transaction_date] ) ), 1, 1 ),
-				        DATE ( YEAR ( MAX ( FactTransactions[transaction_date] ) ), 12, 31 )
+				        DATE ( YEAR ( StartDate ), 1, 1 ),
+				        DATE ( YEAR ( EndDate ), 12, 31 )
 				    ),
 				    "Nam", YEAR ( [Date] ),
 				    "Thang so", MONTH ( [Date] ),
 				    "Thang", FORMAT ( [Date], "mm/yyyy" ),
 				    "Nam thang", YEAR ( [Date] ) * 100 + MONTH ( [Date] ),
 				    "Thu", WEEKDAY ( [Date], 2 ),
+				    "Ngày trong tuần", SWITCH(WEEKDAY([Date], 2), 1, "Thứ 2", 2, "Thứ 3", 3, "Thứ 4", 4, "Thứ 5", 5, "Thứ 6", 6, "Thứ 7", "Chủ nhật"),
 				    "Loai ngay", IF ( WEEKDAY ( [Date], 2 ) >= 6, "Cuối tuần", "Ngày thường" )
 				)

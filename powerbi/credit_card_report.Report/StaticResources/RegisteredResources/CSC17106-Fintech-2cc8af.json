@@ -1,0 +1,41 @@
+{
+  "name": "CSC17106-Fintech-2cc8af.json",
+  "dataColors": [
+    "#14B8A6",
+    "#2563EB",
+    "#F59E0B",
+    "#DC2626",
+    "#64748B",
+    "#0891B2",
+    "#7C3AED",
+    "#334155"
+  ],
+  "background": "#F4F6FA",
+  "foreground": "#0F172A",
+  "tableAccent": "#14B8A6",
+  "good": "#14B8A6",
+  "neutral": "#F59E0B",
+  "bad": "#DC2626",
+  "textClasses": {
+    "callout": {
+      "fontFace": "Segoe UI",
+      "fontSize": 25,
+      "color": "#0F172A"
+    },
+    "title": {
+      "fontFace": "Segoe UI Semibold",
+      "fontSize": 12,
+      "color": "#0F172A"
+    },
+    "header": {
+      "fontFace": "Segoe UI",
+      "fontSize": 11,
+      "color": "#0F172A"
+    },
+    "label": {
+      "fontFace": "Segoe UI",
+      "fontSize": 10,
+      "color": "#475569"
+    }
+  }
+}

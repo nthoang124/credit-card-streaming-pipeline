@@ -1,0 +1,290 @@
+table Events
+
+	measure 'Tổng sự kiện' = COUNTROWS(Events)
+		formatString: #,0
+
+	measure 'Gian lận' = COALESCE(CALCULATE([Tổng sự kiện], KEEPFILTERS(Events[event_status] = "Gian lận")), 0)
+		formatString: #,0
+
+	measure 'Gian lận theo tháng' = IF([Gian lận] > 0, [Gian lận])
+		formatString: #,0
+
+	measure 'Lỗi giao dịch' = COALESCE(CALCULATE([Tổng sự kiện], KEEPFILTERS(Events[event_status] = "Lỗi giao dịch")), 0)
+		formatString: #,0
+
+	measure 'Tỷ lệ gian lận' = DIVIDE([Gian lận], [Tổng sự kiện])
+		formatString: 0.00%
+
+	measure 'Tỷ lệ lỗi' = DIVIDE([Lỗi giao dịch], [Tổng sự kiện])
+		formatString: 0.00%
+
+	measure 'Mức gian lận chung' = CALCULATE([Tỷ lệ gian lận], ALLSELECTED(Events[merchant_name]), ALLSELECTED(Events[city]), ALLSELECTED(Events[city_region]), ALLSELECTED(Events[transaction_hour]), ALLSELECTED(Events[user_id]), ALLSELECTED(Events[card_id]), ALLSELECTED(Events[user_card]), ALLSELECTED(DimHour[Value]))
+		formatString: 0.00%
+
+	measure 'Mức lỗi chung' = CALCULATE([Tỷ lệ lỗi], ALLSELECTED(Events[merchant_name]), ALLSELECTED(Events[city]), ALLSELECTED(Events[city_region]), ALLSELECTED(Events[transaction_hour]), ALLSELECTED(Events[user_id]), ALLSELECTED(Events[card_id]), ALLSELECTED(Events[user_card]), ALLSELECTED(DimHour[Value]))
+		formatString: 0.00%
+
+	measure 'Gian lận vượt ngưỡng' = VAR Benchmark = [Mức gian lận chung] RETURN IF(Benchmark > 0 && [Tổng sự kiện] >= 30 && [Tỷ lệ gian lận] >= 2 * Benchmark, [Tỷ lệ gian lận])
+		formatString: 0.00%
+
+	measure 'Lỗi vượt ngưỡng theo giờ' = VAR Benchmark = [Mức lỗi chung] RETURN IF(Benchmark > 0 && [Tổng sự kiện] >= 30 && [Tỷ lệ lỗi] >= 2 * Benchmark, [Tỷ lệ lỗi])
+		formatString: 0.00%
+
+	measure 'Người dùng' = DISTINCTCOUNTNOBLANK(Events[user_id])
+		formatString: #,0
+
+	measure 'Số chuỗi liên tiếp' = COALESCE(CALCULATE(DISTINCTCOUNTNOBLANK(Events[sequence_id]), KEEPFILTERS(Events[sequence_size] >= 3)), 0)
+		formatString: #,0
+
+	measure 'Giao dịch trong chuỗi' = COALESCE(CALCULATE([Tổng sự kiện], KEEPFILTERS(Events[sequence_size] >= 3)), 0)
+		formatString: #,0
+
+	measure 'Chuỗi dài nhất' = CALCULATE(MAX(Events[sequence_size]), KEEPFILTERS(Events[sequence_size] >= 3))
+		formatString: #,0
+
+	measure 'Đánh giá nhóm' = IF(ISBLANK([Tổng sự kiện]), BLANK(), IF([Tổng sự kiện] < 100, "Mẫu nhỏ", IF([Tỷ lệ lỗi] > [Mức lỗi chung] || [Tỷ lệ gian lận] > [Mức gian lận chung], "Vượt mức chung", "Trong mức chung")))
+		formatString: 0
+
+	measure 'Gian lận trực tuyến' = CALCULATE([Gian lận], KEEPFILTERS(Events[city_region] = "Trực tuyến"))
+		formatString: #,0
+
+	measure 'Tỷ trọng gian lận trực tuyến' = DIVIDE([Gian lận trực tuyến], [Gian lận])
+		formatString: 0.00%
+
+	measure 'Số thành công đối soát' = COALESCE(CALCULATE([Tổng sự kiện], KEEPFILTERS(Events[event_status] = "Thành công")), 0)
+		formatString: #,0
+
+	measure 'Chênh lệch phân loại' = COALESCE([Tổng sự kiện], 0) - [Số thành công đối soát] - [Lỗi giao dịch] - [Gian lận]
+		formatString: #,0
+
+	measure 'Tỷ lệ lỗi theo giờ' = IF([Tổng sự kiện] >= 30, [Tỷ lệ lỗi])
+		formatString: 0.00%
+
+	measure 'Mức lỗi theo vùng chọn giờ' = CALCULATE([Tỷ lệ lỗi], ALLSELECTED(DimHour[Value]))
+		formatString: 0.00%
+
+	measure 'Ngưỡng lỗi theo giờ' = IF([Tổng sự kiện] >= 30, 2 * [Mức lỗi theo vùng chọn giờ])
+		formatString: 0.00%
+
+	measure 'Ngưỡng gian lận' = 2 * [Mức gian lận chung]
+		formatString: 0.00%
+
+	measure 'Tỷ lệ gian lận trực tuyến' = CALCULATE([Tỷ lệ gian lận], KEEPFILTERS(Events[city] = "Trực tuyến"))
+		formatString: 0.00%
+
+	measure 'Số sự kiện trực tuyến' = CALCULATE([Tổng sự kiện], KEEPFILTERS(Events[city] = "Trực tuyến"))
+		formatString: #,0
+
+	measure 'Chuỗi bắt đầu' = CALCULATE(MIN(Events[sequence_start]), KEEPFILTERS(Events[sequence_size] >= 3))
+		formatString: dd/MM/yyyy hh:nn
+
+	measure 'Chuỗi kết thúc' = CALCULATE(MAX(Events[sequence_end]), KEEPFILTERS(Events[sequence_size] >= 3))
+		formatString: dd/MM/yyyy hh:nn
+
+	measure 'Màu cảnh báo lỗi' = IF([Tổng sự kiện] >= 100 && [Tỷ lệ lỗi] > [Mức lỗi chung], "#FEF3C7", "#FFFFFF")
+
+	measure 'Màu cảnh báo gian lận' = IF([Tổng sự kiện] >= 100 && [Tỷ lệ gian lận] > [Mức gian lận chung], "#FEE2E2", "#FFFFFF")
+
+	measure 'Mẫu vượt ngưỡng gian lận' = IF(NOT ISBLANK([Gian lận vượt ngưỡng]), [Tổng sự kiện])
+		formatString: #,0
+
+	measure 'Số vụ vượt ngưỡng' = IF(NOT ISBLANK([Gian lận vượt ngưỡng]), [Gian lận])
+		formatString: #,0
+
+	measure 'Cảnh báo ngưỡng gian lận' = IF(NOT ISBLANK([Gian lận vượt ngưỡng]), [Ngưỡng gian lận])
+		formatString: 0.00%
+
+	measure 'Số chuỗi có dữ liệu' = VAR CountSequences = [Số chuỗi liên tiếp] RETURN IF(CountSequences > 0, CountSequences)
+		formatString: #,0
+
+	measure 'Ngưỡng gian lận theo vùng ngày' = 2 * CALCULATE([Mức gian lận chung], ALLSELECTED(DimDate))
+		formatString: 0.00%
+
+	measure 'Bắt đầu chuỗi hiển thị' = SELECTEDVALUE(Events[sequence_start_display])
+
+	measure 'Kết thúc chuỗi hiển thị' = SELECTEDVALUE(Events[sequence_end_display])
+
+	column event_id
+		dataType: string
+		summarizeBy: none
+		isHidden
+		sourceColumn: event_id
+
+	column run_id
+		dataType: string
+		summarizeBy: none
+		sourceColumn: run_id
+
+	column user_id
+		dataType: string
+		summarizeBy: none
+		sourceColumn: user_id
+
+	column card_id
+		dataType: string
+		summarizeBy: none
+		sourceColumn: card_id
+
+	column user_card
+		dataType: string
+		summarizeBy: none
+		sourceColumn: user_card
+
+	column transaction_date
+		dataType: dateTime
+		summarizeBy: none
+		formatString: dd/mm/yyyy
+		sourceColumn: transaction_date
+
+	column transaction_time
+		dataType: string
+		summarizeBy: none
+		sourceColumn: transaction_time
+
+	column transaction_at
+		dataType: dateTime
+		summarizeBy: none
+		sourceColumn: transaction_at
+
+	column transaction_hour
+		dataType: int64
+		summarizeBy: none
+		sourceColumn: transaction_hour
+
+	column merchant_name
+		dataType: string
+		summarizeBy: none
+		sourceColumn: merchant_name
+
+	column city
+		dataType: string
+		summarizeBy: none
+		sourceColumn: city
+
+	column city_region
+		dataType: string
+		summarizeBy: none
+		sourceColumn: city_region
+
+	column amount_usd
+		dataType: decimal
+		summarizeBy: none
+		sourceColumn: amount_usd
+
+	column event_status
+		dataType: string
+		summarizeBy: none
+		sourceColumn: event_status
+
+	column reason_code
+		dataType: string
+		summarizeBy: none
+		sourceColumn: reason_code
+
+	column sequence_size
+		dataType: int64
+		summarizeBy: none
+		sourceColumn: sequence_size
+
+	column sequence_id
+		dataType: string
+		summarizeBy: none
+		isHidden
+		sourceColumn: sequence_id
+
+	column sequence_start
+		dataType: dateTime
+		summarizeBy: none
+		sourceColumn: sequence_start
+
+	column sequence_end
+		dataType: dateTime
+		summarizeBy: none
+		sourceColumn: sequence_end
+
+	column sequence_label
+		dataType: string
+		summarizeBy: none
+		sourceColumn: sequence_label
+
+	column sequence_start_display
+		dataType: string
+		summarizeBy: none
+		isHidden
+		sourceColumn: sequence_start_display
+
+	column sequence_end_display
+		dataType: string
+		summarizeBy: none
+		isHidden
+		sourceColumn: sequence_end_display
+
+	partition Events = m
+		mode: import
+		source =
+				let
+				    ReadCsv = (content as binary) as table =>
+				        Table.PromoteHeaders(Csv.Document(content, [Delimiter = ",", Encoding = 65001, QuoteStyle = QuoteStyle.Csv]), [PromoteAllScalars = true]),
+				    IsEmpty = (value as nullable text) as logical => value = null or Text.Trim(value) = "",
+				    Published = Table.Buffer(FactTransactions),
+				    Manifest = if NguonDuLieu = "HDFS" then
+				        Json.Document(PublishedFiles{[Name = "manifest.json"]}[Content]) else [],
+				    Runs = List.Buffer(List.RemoveNulls(List.Distinct(Published[run_id] & {Record.FieldOrDefault(Manifest, "run_id")}))),
+				    CutoffFromManifest = try DateTimeZone.From(Manifest[snapshot_cutoff], "en-US") otherwise null,
+				    SnapshotIds = List.Distinct(List.RemoveNulls(Published[snapshot_id])),
+				    Cutoff = if CutoffFromManifest <> null then CutoffFromManifest else List.Max(List.RemoveNulls(Published[snapshot_cutoff]), null),
+				    Fields = {"event_id", "run_id", "user_id", "card_id", "transaction_date", "transaction_time", "merchant_name", "merchant_city", "merchant_state", "amount_usd", "processed_at", "reason_code"},
+				    Project = (t as table, status as text) as table =>
+				        Table.AddColumn(Table.SelectColumns(t, Fields, MissingField.UseNull), "event_status", each status, type text),
+				    ReadAudit = (files as table, branch as text, status as text) as table =>
+				        let
+				            CsvParts = Table.SelectRows(files, each
+				                let
+				                    path = Text.Lower(Text.Replace(Text.Replace(Text.From(Record.FieldOrDefault(_, "Folder Path", "")), Character.FromNumber(92), "/"), "%3d", "=")),
+				                    matches = List.AnyTrue(List.Transform(Runs, (run) => Text.Contains(path & "/", "/run_id=" & Text.Lower(run) & "/")))
+				                in Text.StartsWith([Name], "part-") and Text.EndsWith([Name], ".csv") and Text.Contains(path, "/audit/" & branch & "/") and (not Text.Contains(path, "/run_id=") or matches)),
+				            Data = Table.Combine(List.Transform(CsvParts[Content], each ReadCsv(_)), Fields),
+				            Matched = Table.SelectRows(Data, each
+				                let processed = try DateTimeZone.From([processed_at], "en-US") otherwise null
+				                in not IsEmpty([event_id]) and List.Contains(Runs, [run_id]) and processed <> null and Cutoff <> null and processed <= Cutoff)
+				        in Project(Matched, status),
+				    AuditFiles = if NguonDuLieu = "HDFS" and not List.IsEmpty(Runs) then CreditCardFiles else #table({"Name", "Folder Path", "Content"}, {}),
+				    Consistent = if List.Count(SnapshotIds) > 1 or (NguonDuLieu = "HDFS" and List.Count(SnapshotIds) = 1 and SnapshotIds{0} <> Manifest[snapshot_id]) then error "Snapshot đang được công bố. Vui lòng làm mới sau khi Airflow hoàn tất." else Published,
+				    Combined = Table.Combine({Project(Consistent, "Thành công"), ReadAudit(AuditFiles, "fraud", "Gian lận"), ReadAudit(AuditFiles, "rejected", "Lỗi giao dịch")}),
+				    Typed = Table.TransformColumns(Combined, {
+				        {"transaction_date", each try Date.From(_, "en-US") otherwise null, type date},
+				        {"amount_usd", each try Number.From(_, "en-US") otherwise null, Currency.Type},
+				        {"processed_at", each try DateTimeZone.From(_, "en-US") otherwise null, type datetimezone}
+				    }),
+				    Dedup = Table.Distinct(Table.Buffer(Typed), {"run_id", "event_id"}),
+				    Region = Table.AddColumn(Dedup, "city_region", each
+				        if [merchant_city] = "ONLINE" then "Trực tuyến" else
+				        if IsEmpty([merchant_city]) then "Không rõ" else
+				        if IsEmpty([merchant_state]) then [merchant_city] else [merchant_city] & ", " & [merchant_state], type text),
+				    City = Table.AddColumn(Region, "city", each if [merchant_city] = "ONLINE" then "Trực tuyến" else if IsEmpty([merchant_city]) then "Không rõ" else [merchant_city], type text),
+				    DateTimeAdded = Table.AddColumn(City, "transaction_at", each try DateTime.From(Text.From([transaction_date], "en-US") & " " & [transaction_time], "en-US") otherwise null, type datetime),
+				    Hour = Table.AddColumn(DateTimeAdded, "transaction_hour", each if [transaction_at] = null then null else Time.Hour(DateTime.Time([transaction_at])), Int64.Type),
+				    WithTime = Table.SelectRows(Hour, each [transaction_at] <> null and not IsEmpty([user_id])),
+				    SequenceMarks = (items as table) as table =>
+				        let
+				            ordered = Table.Buffer(Table.Sort(items, {{"transaction_at", Order.Ascending}, {"event_id", Order.Ascending}})),
+				            stamps = List.Buffer(ordered[transaction_at]),
+				            ids = List.Buffer(ordered[event_id]),
+				            size = List.Count(stamps),
+				            starts = List.Generate(() => [i=0, start=0], each [i] < size, each
+				                let index = [i] + 1, boundary = if index < size then Duration.TotalMinutes(stamps{index} - stamps{index - 1}) > 10 else false
+				                in [i=index, start=if boundary then index else [start]], each [start]),
+				            grouped = Table.FromColumns({ids, List.Buffer(starts)}, {"event_id", "start"}),
+				            sizes = Table.Group(grouped, {"start"}, {{"ids", each [event_id], type list}, {"sequence_size", each Table.RowCount(_), Int64.Type}, {"sequence_id", each ids{[start]{0}}, type text}, {"sequence_start", each stamps{[start]{0}}, type datetime}, {"sequence_end", each stamps{[start]{0} + Table.RowCount(_) - 1}, type datetime}}, GroupKind.Local)
+				        in Table.RenameColumns(Table.ExpandListColumn(Table.RemoveColumns(sizes, {"start"}), "ids"), {{"ids", "event_id"}}),
+				    SequenceGroups = Table.Group(WithTime, {"run_id", "user_id"}, {{"seq", each SequenceMarks(_), type table}}),
+				    SequenceIndex = Table.ExpandTableColumn(SequenceGroups, "seq", {"event_id", "sequence_size", "sequence_id", "sequence_start", "sequence_end"}),
+				    Joined = Table.NestedJoin(Hour, {"run_id", "event_id"}, SequenceIndex, {"run_id", "event_id"}, "seq", JoinKind.LeftOuter),
+				    Enriched = Table.ExpandTableColumn(Joined, "seq", {"sequence_id", "sequence_size", "sequence_start", "sequence_end"}),
+				    UserCard = Table.AddColumn(Enriched, "user_card", each Text.Combine(List.Transform({[user_id], [card_id]}, (id) => if IsEmpty(id) then "Không rõ" else id), " / "), type text),
+				    SequenceLabel = Table.AddColumn(UserCard, "sequence_label", each if [sequence_size] = null or [sequence_size] < 3 then null else [user_id] & " · " & DateTime.ToText([sequence_start], [Format = "dd/MM/yyyy HH:mm", Culture = "vi-VN"]) & " · " & Text.Start([sequence_id], 6), type text),
+				    StartDisplay = Table.AddColumn(SequenceLabel, "sequence_start_display", each if [sequence_start] = null or [sequence_size] < 3 then null else DateTime.ToText([sequence_start], [Format = "dd/MM/yyyy HH:mm", Culture = "vi-VN"]), type text),
+				    EndDisplay = Table.AddColumn(StartDisplay, "sequence_end_display", each if [sequence_end] = null or [sequence_size] < 3 then null else DateTime.ToText([sequence_end], [Format = "dd/MM/yyyy HH:mm", Culture = "vi-VN"]), type text),
+				    Result = Table.TransformColumnTypes(EndDisplay, {{"sequence_id", type text}, {"sequence_size", Int64.Type}, {"sequence_start", type datetime}, {"sequence_end", type datetime}}, "en-US")
+				in
+				    Result

@@ -1,0 +1,12 @@
+table DimHour
+
+	column Value
+		dataType: int64
+		formatString: 00
+		summarizeBy: none
+		isNameInferred
+		sourceColumn: [Value]
+
+	partition DimHour = calculated
+		mode: import
+		source = GENERATESERIES(0, 23, 1)
