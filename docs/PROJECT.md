@@ -424,7 +424,7 @@ credit-card-streaming-pipeline/
 
 ### Không đưa vào Git
 
-CSV dữ liệu lớn (`data/*.csv`, `data/raw/`), `.env`, token, checkpoint, log, `.venv/`, `build/` và dữ liệu runtime trong Docker volume. `.env.example` chỉ chứa tên biến và giá trị mẫu.
+CSV dữ liệu lớn (`data/*.csv`, `data/raw/`; riêng CSV đề bài `data/User0_credit_card_transactions.csv` được đưa vào Git), `.env`, token, checkpoint, log, `.venv/`, `build/` và dữ liệu runtime trong Docker volume. `.env.example` chỉ chứa tên biến và giá trị mẫu.
 
 ## 13. Cấu hình và vận hành
 

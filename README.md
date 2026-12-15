@@ -95,6 +95,7 @@ Tiến độ chi tiết: [docs/tasks/TASKS.md](docs/tasks/TASKS.md). Hạn nộp
 │   ├── streaming/      # A
 │   └── export/         # snapshot cho Power BI (D)
 ├── dags/               # DAG Airflow
+├── data/User0_credit_card_transactions.csv  # CSV đề bài, 19.963 dòng
 ├── data/samples/       # 24 dòng CSV mẫu
 ├── scripts/            # smoke_test.py
 ├── tests/              # pytest (test_streaming*.py chạy trong Spark)
