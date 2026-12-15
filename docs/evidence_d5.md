@@ -33,7 +33,7 @@ Cả hai DAG đang bật, `airflow dags list-import-errors` không có lỗi.
 | `fx_rate_daily` | `5 0 * * *` | `…T17:05:00+00:00` | 00:05 |
 | `report_snapshot_daily` | `30 0 * * *` | `…T17:30:00+00:00` | 00:30 |
 
-`report_snapshot_daily` có `max_active_runs=1` và `retries=2` cách 5 phút.
+`report_snapshot_daily` có `max_active_runs=1` và `retries=2` cách 5 phút (cấu hình lúc chạy 14/12). Ngày 15/12 đã giảm `retry_delay` xuống 30 giây (commit `820c3e9`), để lần trigger nhập sai báo failed sau khoảng 1 phút thay vì 10 phút.
 
 ## Kiểm tra lại
 

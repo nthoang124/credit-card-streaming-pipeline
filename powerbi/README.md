@@ -135,4 +135,4 @@ docker exec cc-namenode hdfs dfs -cat /credit_card/reports/published/manifest.js
 
 Kết quả chạy thử 14/12/2026 (24 dòng `data/samples/transactions_sample.csv`, `run_20261214_202816_c4demo`): HDFS có 23 accepted, 1 rejected (SOURCE_ERROR), 0 fraud. Power BI đọc snapshot `20261214_203059`: 23 giao dịch, 45.199.536 VND, khớp `manifest.json`.
 
-> DAG `report_snapshot_daily` chạy tay lấy cutoff = `data_interval_end` = 00:30 gần nhất, nên dữ liệu xử lý sau 00:30 hôm đó chưa vào snapshot (lỗi "không có giao dịch nào đến cutoff"). Lần chạy thử trên gọi thẳng `export.snapshot.resolve_inputs/build_snapshot/publish` với cutoff = lúc chạy.
+> Lần chạy thử trên gọi thẳng `export.snapshot.resolve_inputs/build_snapshot/publish` với cutoff = lúc chạy, vì khi đó DAG chạy tay còn lấy cutoff = `data_interval_end` = 00:30 gần nhất và bỏ sót dữ liệu xử lý sau mốc đó. Đã sửa ở commit `bc6694c`: trigger tay nay dùng lúc trigger làm cutoff, nên chạy DAG như bình thường (DAG_FLOW.md mục 4).

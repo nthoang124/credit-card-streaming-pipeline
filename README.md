@@ -69,12 +69,12 @@ Lệnh `make` ở cột phải là lối tắt; máy không có `make` dùng l�
 | 2 | Lấy tỷ giá hôm nay (bắt buộc trước Spark) | `docker compose run --rm tools python -m exchange_rate.service` | `make fx` |
 | 3 | Chạy Spark (terminal 1, chạy liên tục) | `docker compose exec spark-master /opt/spark/bin/spark-submit /opt/spark-apps/src/streaming/job.py` | `make stream` |
 | 4 | Chạy producer (terminal 2) | `docker compose run --rm -e RUN_ID=<run_id> tools python -m producer.main` | `RUN_ID=<run_id> make produce` |
-| 5 | Tạo snapshot cho Power BI | UI Airflow → `report_snapshot_daily` → **Trigger DAG w/ config** `{"run_id": "<run_id>"}` | – |
+| 5 | Tạo snapshot cho Power BI | UI Airflow → `report_snapshot_daily` → **Trigger DAG w/ config** → ô `run_id` chỉ nhập `<run_id>` (không dán JSON vào ô này). Hoặc: `docker exec cc-airflow airflow dags trigger report_snapshot_daily -c '{"run_id": "<run_id>"}'` | – |
 | 6 | Xem kết quả | `docker exec cc-namenode hdfs dfs -cat /credit_card/reports/published/manifest.json` | – |
 | 7 | Power BI Desktop | Mở `powerbi/credit_card_report.pbip`, bấm **Refresh**, đối chiếu `snapshot_id` và tổng VND với manifest | – |
 | 8 | Dừng | Dừng producer trước, chờ Spark xử lý hết rồi dừng Spark; `docker compose down` | `make down` |
 
-`<run_id>` do người chạy đặt, ví dụ `run_20261216_demo`. Đặt `CSV_PATH` trong `.env` để chọn file CSV. Mặc định là 24 dòng mẫu `data/samples/transactions_sample.csv`; CSV đề bài đã có sẵn trong repo tại `data/User0_credit_card_transactions.csv` (19.963 dòng). Gửi hết file thật với nghỉ 1–5 giây mất khoảng 16–17 giờ, nên khi demo đặt `PRODUCER_MAX_ROWS` (ví dụ 20), còn muốn nạp cả file thì đặt `PRODUCER_MIN_DELAY_S=0 PRODUCER_MAX_DELAY_S=0`.
+`<run_id>` do người chạy đặt, theo dạng `run_YYYYMMDD_HHMMSS_<tên>`, ví dụ `run_20261216_090000_demo` (giữ dạng này để lần chạy theo lịch 00:30, vốn không truyền `run_id`, chọn đúng run mới nhất). Đặt `CSV_PATH` trong `.env` để chọn file CSV. Mặc định là 24 dòng mẫu `data/samples/transactions_sample.csv`; CSV đề bài đã có sẵn trong repo tại `data/User0_credit_card_transactions.csv` (19.963 dòng). Gửi hết file thật với nghỉ 1–5 giây mất khoảng 16–17 giờ, nên khi demo đặt `PRODUCER_MAX_ROWS` (ví dụ 20), còn muốn nạp cả file thì đặt `PRODUCER_MIN_DELAY_S=0 PRODUCER_MAX_DELAY_S=0`.
 
 Gặp lỗi (Power BI báo lỗi JSON, không phân giải được `datanode`, Docker treo, Airflow chưa lên): [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md).
 
