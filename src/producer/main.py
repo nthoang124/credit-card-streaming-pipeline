@@ -140,12 +140,18 @@ def normalize_amount(raw: str) -> str | None:
 
 
 def normalize_zip(raw: str) -> str | None:
-    """Chuỗi ZIP, bỏ đuôi '.0' nếu có; rỗng thành None."""
+    """Chuỗi ZIP: bỏ đuôi '.0', ZIP toàn chữ số ngắn hơn 5 ký tự thì đệm số 0 đầu; rỗng thành None.
+
+    CSV nguồn lưu ZIP dạng số nên mất số 0 đầu: NJ `08053` thành `8053.0`,
+    MA `01536` thành `1536.0`.
+    """
     val = raw.strip()
     if val == "":
         return None
     if val.endswith(".0") and len(val) > 2:
-        return val[:-2]
+        val = val[:-2]
+    if val.isdigit() and len(val) < 5:
+        return val.zfill(5)
     return val
 
 

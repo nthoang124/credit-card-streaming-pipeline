@@ -1,6 +1,6 @@
 """Tạo snapshot CSV công bố cho Power BI (mục 10). (Chủ trì: D)
 
-Mỗi hàm tương ứng 1 task trong DAG report_snapshot_daily. TODO cho D: cài đặt từng bước.
+Mỗi hàm công khai tương ứng 1 task trong DAG report_snapshot_daily.
 Đọc/ghi HDFS qua WebHDFS (thư viện `hdfs`), không cần Hadoop client trong Airflow.
 """
 

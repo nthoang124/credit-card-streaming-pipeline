@@ -119,7 +119,11 @@ def test_normalize_date_cases(year: str, month: str, day: str, expected: str | N
         # Cắt đuôi .0 và giữ số 0 đầu
         ("91750.0", "91750"),
         ("02110.0", "02110"),
-        (" 8053.0 ", "8053"),
+        # ZIP mất số 0 đầu trong CSV nguồn (NJ, MA) -> đệm lại đủ 5 số
+        (" 8053.0 ", "08053"),
+        ("1536.0", "01536"),
+        ("8053", "08053"),
+        ("501.0", "00501"),
         # Không có đuôi .0 hoặc dạng chuỗi quốc tế -> giữ nguyên văn
         ("91750", "91750"),
         ("02110", "02110"),
