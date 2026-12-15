@@ -74,7 +74,7 @@ Lệnh `make` ở cột phải là lối tắt; máy không có `make` dùng l�
 | 7 | Power BI Desktop | Mở `powerbi/credit_card_report.pbip`, bấm **Refresh**, đối chiếu `snapshot_id` và tổng VND với manifest | – |
 | 8 | Dừng | Dừng producer trước, chờ Spark xử lý hết rồi dừng Spark; `docker compose down` | `make down` |
 
-`<run_id>` do người chạy đặt, ví dụ `run_20261216_demo`. Đặt `CSV_PATH` trong `.env` để chọn file CSV (mặc định là 24 dòng mẫu). CSV thật đặt trong `data/`; thư mục này không đưa CSV lên Git.
+`<run_id>` do người chạy đặt, ví dụ `run_20261216_demo`. Đặt `CSV_PATH` trong `.env` để chọn file CSV. Mặc định là 24 dòng mẫu `data/samples/transactions_sample.csv`; CSV đề bài đã có sẵn trong repo tại `data/User0_credit_card_transactions.csv` (19.963 dòng). Gửi hết file thật với nghỉ 1–5 giây mất khoảng 16–17 giờ, nên khi demo đặt `PRODUCER_MAX_ROWS` (ví dụ 20), còn muốn nạp cả file thì đặt `PRODUCER_MIN_DELAY_S=0 PRODUCER_MAX_DELAY_S=0`.
 
 Gặp lỗi (Power BI báo lỗi JSON, không phân giải được `datanode`, Docker treo, Airflow chưa lên): [docs/TROUBLESHOOTING.md](docs/TROUBLESHOOTING.md).
 
