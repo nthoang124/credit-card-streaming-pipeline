@@ -45,6 +45,10 @@ class Settings:
     fx_timeout_s: float = float(_env("FX_TIMEOUT_S", "10"))
     fx_retries: int = int(_env("FX_RETRIES", "3"))
 
+    # Spark Structured Streaming micro-batch trigger (VD: "30 seconds" để giảm file nhỏ HDFS;
+    # đặt rỗng hoặc "0 seconds" khi cần demo phản hồi tức thì).
+    spark_trigger_interval: str | None = _env("SPARK_TRIGGER_INTERVAL")
+
     timezone: str = _env("APP_TIMEZONE", "Asia/Ho_Chi_Minh")
 
     def hdfs_path(self, *parts: str) -> str:

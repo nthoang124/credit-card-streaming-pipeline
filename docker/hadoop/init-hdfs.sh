@@ -11,7 +11,9 @@ hdfs dfs -mkdir -p \
   "$BASE/processed/accepted" \
   "$BASE/audit/rejected" \
   "$BASE/audit/fraud" \
+  "$BASE/audit/reconciliation" \
   "$BASE/checkpoints" \
+  "$BASE/reports/readiness" \
   "$BASE/reports/staging" \
   "$BASE/reports/snapshots" \
   "$BASE/reports/published"
