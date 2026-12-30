@@ -22,7 +22,8 @@ def publish_csv(frame: DataFrame, path: str, columns: list[str]) -> None:
     staging = spark._jvm.org.apache.hadoop.fs.Path(path + ".staging")
     if fs.exists(staging):
         fs.delete(staging, True)
-    frame.select(*columns).write.mode("error").option("header", True).option(
+    # Gom 1 part-file cho mỗi (nhánh, run_id, ingestion_date, batch_id) để giảm small files.
+    frame.select(*columns).coalesce(1).write.mode("error").option("header", True).option(
         "escape", '"'
     ).csv(staging.toString())
     if not fs.rename(staging, target):

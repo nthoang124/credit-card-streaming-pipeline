@@ -14,7 +14,8 @@ TOOLS := $(DC) run --rm --build $(foreach v,$(PASS_VARS),$(if $($(v)),-e $(v)=$(
 
 # Spark chạy trong cụm Docker; cấu hình ở docker/spark/config/spark-defaults.conf.
 # Code src/ được mount tại /opt/spark-apps/src trên mọi node.
-SPARK_SUBMIT := $(DC) exec spark-master /opt/spark/bin/spark-submit
+# Ghi đè chu kỳ micro-batch khi demo: SPARK_TRIGGER_INTERVAL="0 seconds" make stream
+SPARK_SUBMIT := $(DC) exec $(if $(SPARK_TRIGGER_INTERVAL),-e SPARK_TRIGGER_INTERVAL="$(SPARK_TRIGGER_INTERVAL)") spark-master /opt/spark/bin/spark-submit
 APPS := /opt/spark-apps/src
 
 help: ## Liệt kê các lệnh

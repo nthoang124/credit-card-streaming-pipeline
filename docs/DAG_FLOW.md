@@ -97,21 +97,23 @@ Ngoài lịch 00:05, đầu mỗi phiên mô phỏng chạy `make fx` hoặc tri
 | Lịch | `30 0 * * *` (00:30) |
 | `catchup` | `False` |
 | `max_active_runs` | 1: chỉ một lần công bố chạy tại một thời điểm |
-| Tham số | `run_id` (tùy chọn, null = lấy `run_id` mới nhất) |
+| Tham số | `run_id` (tùy chọn, null = lấy `run_id` mới nhất), `skip_readiness_sensor` (mặc định `false`), `skip_reconcile_gate` (mặc định `false`) |
 | Cutoff | Chạy theo lịch: `data_interval_end` (00:30 hôm đó). Trigger tay: `logical_date` = lúc bấm trigger, để lấy cả dữ liệu Spark vừa xử lý (`data_interval_end` của lần trigger tay là mốc 00:30 gần nhất) |
 
 ```mermaid
 flowchart LR
-    R[resolve_inputs] -->|XCom: inputs| B[build_snapshot] -->|XCom: snapshot_id| P[publish]
+    W[wait_for_data_ready<br/>PythonSensor] --> R[resolve_inputs] -->|XCom: inputs| B[build_snapshot] -->|XCom: snapshot_id| G[reconcile_gate<br/>3-way Count/Sum/ID] -->|PASS| P[publish]
 ```
 
-### Ánh xạ 9 bước của PROJECT.md vào 3 task
+### Luồng 5 task (bổ sung Data Readiness & Circuit Breaker theo Seminar 2)
 
-| Task | Bước PROJECT.md | Việc | Đầu ra |
+| Task | Bước | Việc | Đầu ra |
 |---|---|---|---|
+| `wait_for_data_ready` | Readiness | `PythonSensor` (`mode="reschedule"`, poke 10s, timeout 300s) so sánh Kafka high-watermark với offset batch đã commit trong checkpoint Spark (`/credit_card/checkpoints/transactions_v1/commits` & `offsets`). Chỉ cho đi tiếp khi `total_lag == 0` và đã có part-file `accepted` | `/credit_card/reports/readiness/latest.json` & `date=YYYY-MM-DD.json` |
 | `resolve_inputs` | 1 | Chọn `run_id`, xác định cutoff, liệt kê part-file accepted **đã commit** (bỏ `_spark_metadata`, `_temporary`, file bắt đầu `_` hoặc `.`) | XCom `inputs`: `run_id`, `cutoff`, danh sách file |
-| `build_snapshot` | 2–5 | Đọc file, loại trùng `event_id`, thêm `ingestion_date`, `snapshot_id`, `snapshot_cutoff`. Kiểm tra schema, `event_id` duy nhất, số dòng, tổng VND. Ghi **1 file** CSV + `manifest.json` | `/credit_card/reports/staging/snapshot_id=<id>/` · XCom `snapshot_id` |
-| `publish` | 6–9 | Chép sang `snapshots/`. Đổi tên vào `published/`: file cũ → `transactions.prev.csv`, file mới → `transactions.csv` (tương tự manifest). Đọc lại và đối chiếu với manifest | `/credit_card/reports/published/transactions.csv`, `manifest.json` |
+| `build_snapshot` | 2–5 | Đọc file, loại trùng `event_id`, hợp nhất (compaction) thành **1 file** CSV + `manifest.json` kèm SHA-256 trong `staging/` | `/credit_card/reports/staging/snapshot_id=<id>/` · XCom `snapshot_id` |
+| `reconcile_gate` | Gate | Đối soát 3 chiều giữa Kafka, 3 nhánh HDFS (`accepted` + `fraud` + `rejected`) và staging snapshot: **Count**, **Sum USD/VND (`Decimal`)**, và **ID 2 chiều (`left_anti`)**. Lệch → ghi audit `BLOCKED` và ném `ReconciliationGateError` **chặn `publish`** | `/credit_card/audit/reconciliation/snapshot_id=<id>.json` |
+| `publish` | 6–9 | Chép sang `snapshots/`. Đổi tên vào `published/`: file cũ → `transactions.prev.csv`, file mới → `transactions.csv` (tương tự manifest). Đọc lại và đối chiếu với manifest; lỗi thì khôi phục `*.prev.*` | `/credit_card/reports/published/transactions.csv`, `manifest.json` |
 
 ### Công bố an toàn
 
