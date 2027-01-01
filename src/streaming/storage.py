@@ -7,18 +7,22 @@ from zoneinfo import ZoneInfo
 from pyspark.sql import DataFrame
 from pyspark.sql import functions as F
 
+from common.alerts import is_alerting_enabled, notify_fraud_batch
 from common.config import settings
 from common.schemas import ACCEPTED_COLUMNS, FRAUD_COLUMNS, REJECTED_COLUMNS
 from streaming.exchange_rate import enrich_accepted, read_fx_rates
 
 
-def publish_csv(frame: DataFrame, path: str, columns: list[str]) -> None:
-    """Một batch/partition có một thư mục đích ổn định để retry không ghi thêm."""
+def publish_csv(frame: DataFrame, path: str, columns: list[str]) -> bool:
+    """Một batch/partition có một thư mục đích ổn định để retry không ghi thêm.
+
+    Trả về True nếu vừa công bố mới, False nếu batch đã tồn tại (retry idempotent).
+    """
     spark = frame.sparkSession
     target = spark._jvm.org.apache.hadoop.fs.Path(path)
     fs = target.getFileSystem(spark._jsc.hadoopConfiguration())
     if fs.exists(target):
-        return
+        return False
     staging = spark._jvm.org.apache.hadoop.fs.Path(path + ".staging")
     if fs.exists(staging):
         fs.delete(staging, True)
@@ -28,6 +32,7 @@ def publish_csv(frame: DataFrame, path: str, columns: list[str]) -> None:
     ).csv(staging.toString())
     if not fs.rename(staging, target):
         raise RuntimeError(f"Không công bố được batch CSV tại {path}")
+    return True
 
 
 def write_batch(batch: DataFrame, batch_id: int) -> None:
@@ -70,11 +75,13 @@ def write_batch(batch: DataFrame, batch_id: int) -> None:
             .withColumn("reason_code", F.col("status"))
             .withColumn("reason_detail", F.concat(F.lit("Phân loại Spark: "), F.col("status")))
         )
+        fraud = prepared.where(F.col("status") == "FRAUD")
         outputs = [
             (accepted, ("processed", "accepted"), ACCEPTED_COLUMNS),
-            (prepared.where(F.col("status") == "FRAUD"), ("audit", "fraud"), FRAUD_COLUMNS),
+            (fraud, ("audit", "fraud"), FRAUD_COLUMNS),
             (rejected, ("audit", "rejected"), REJECTED_COLUMNS),
         ]
+        fraud_newly_published = False
         for frame, parts, columns in outputs:
             for partition in frame.select("run_id", "ingestion_date").distinct().collect():
                 # URL-encode giá trị để dữ liệu không tạo thêm cấp thư mục.
@@ -88,6 +95,27 @@ def write_batch(batch: DataFrame, batch_id: int) -> None:
                     *parts, f"run_id={run_path}", f"ingestion_date={partition.ingestion_date}",
                     f"batch_id={batch_id}",
                 )
-                publish_csv(rows, path, columns)
+                published = publish_csv(rows, path, columns)
+                if published and parts == ("audit", "fraud"):
+                    fraud_newly_published = True
+
+        # Chỉ bắn cảnh báo gian lận tức thì khi batch fraud vừa công bố mới và bật cấu hình.
+        if fraud_newly_published and is_alerting_enabled(settings):
+            alert_cols = [
+                "event_id",
+                "run_id",
+                "user_id",
+                "card_id",
+                "amount_usd",
+                "use_chip",
+                "merchant_name",
+                "transaction_date",
+                "transaction_time",
+            ]
+            total_fraud = fraud.count()
+            sample_rows = [row.asDict() for row in fraud.select(*alert_cols).limit(50).collect()]
+            notify_fraud_batch(
+                sample_rows, batch_id=batch_id, total_count=total_fraud, cfg=settings
+            )
     finally:
         prepared.unpersist()

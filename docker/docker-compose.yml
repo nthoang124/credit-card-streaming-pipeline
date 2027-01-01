@@ -21,6 +21,12 @@ x-spark: &spark
   build: ./spark
   image: cc-spark:3.5.10
   env_file: ./spark/config/spark.env
+  # Token cảnh báo đọc từ .env ở gốc repo (đã .gitignore), tuyệt đối không ghi vào spark.env.
+  environment:
+    ZALO_BOT_TOKEN: ${ZALO_BOT_TOKEN:-}
+    ZALO_CHAT_ID: ${ZALO_CHAT_ID:-}
+    ZALO_BOT_API_BASE: ${ZALO_BOT_API_BASE:-https://bot-api.zaloplatforms.com}
+    ALERT_WEBHOOK_URL: ${ALERT_WEBHOOK_URL:-}
   volumes:
     - ../src:/opt/spark-apps/src:ro
     - ../tests:/opt/spark-apps/tests:ro              # make test-spark
@@ -147,6 +153,12 @@ services:
     container_name: cc-airflow
     command: standalone
     env_file: ./airflow/config/airflow.env
+    # Token cảnh báo đọc từ .env ở gốc repo (đã .gitignore), tuyệt đối không ghi vào airflow.env.
+    environment:
+      ZALO_BOT_TOKEN: ${ZALO_BOT_TOKEN:-}
+      ZALO_CHAT_ID: ${ZALO_CHAT_ID:-}
+      ZALO_BOT_API_BASE: ${ZALO_BOT_API_BASE:-https://bot-api.zaloplatforms.com}
+      ALERT_WEBHOOK_URL: ${ALERT_WEBHOOK_URL:-}
     ports:
       - "8080:8080"
     volumes:

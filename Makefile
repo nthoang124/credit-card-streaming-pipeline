@@ -9,13 +9,15 @@ DC := docker compose
 # Ghi đè từng lần chạy: PRODUCER_MAX_ROWS=10 make produce
 # Chỉ chuyển vào container những biến có giá trị: biến rỗng sẽ che mất giá trị trong .env
 # (python-dotenv không ghi đè biến đã tồn tại).
-PASS_VARS := RUN_ID CSV_PATH PRODUCER_MAX_ROWS PRODUCER_MIN_DELAY_S PRODUCER_MAX_DELAY_S
+PASS_VARS := RUN_ID CSV_PATH PRODUCER_MAX_ROWS PRODUCER_MIN_DELAY_S PRODUCER_MAX_DELAY_S ZALO_BOT_TOKEN ZALO_CHAT_ID ALERT_WEBHOOK_URL
 TOOLS := $(DC) run --rm --build $(foreach v,$(PASS_VARS),$(if $($(v)),-e $(v)=$($(v)))) tools
 
 # Spark chạy trong cụm Docker; cấu hình ở docker/spark/config/spark-defaults.conf.
 # Code src/ được mount tại /opt/spark-apps/src trên mọi node.
-# Ghi đè chu kỳ micro-batch khi demo: SPARK_TRIGGER_INTERVAL="0 seconds" make stream
-SPARK_SUBMIT := $(DC) exec $(if $(SPARK_TRIGGER_INTERVAL),-e SPARK_TRIGGER_INTERVAL="$(SPARK_TRIGGER_INTERVAL)") spark-master /opt/spark/bin/spark-submit
+# Ghi đè chu kỳ micro-batch hoặc bật cảnh báo Zalo Bot khi demo:
+#   SPARK_TRIGGER_INTERVAL="0 seconds" ZALO_BOT_TOKEN="..." ZALO_CHAT_ID="..." make stream
+SPARK_PASS_VARS := SPARK_TRIGGER_INTERVAL ZALO_BOT_TOKEN ZALO_CHAT_ID ALERT_WEBHOOK_URL
+SPARK_SUBMIT := $(DC) exec $(foreach v,$(SPARK_PASS_VARS),$(if $($(v)),-e $(v)="$($(v))")) spark-master /opt/spark/bin/spark-submit
 APPS := /opt/spark-apps/src
 
 help: ## Liệt kê các lệnh
@@ -73,4 +75,17 @@ stream: ## Chạy Spark Structured Streaming trên cụm Spark (src/streaming/jo
 spark-shell: ## Mở PySpark shell kết nối cụm Spark
 	$(DC) exec spark-master /opt/spark/bin/pyspark
 
-.PHONY: help up down reset ps logs init smoke venv test test-spark lint produce fx fixture-hdfs stream spark-shell
+# ---------- Vận hành & Kiểm chứng vấn đáp ----------
+chaos: ## Chạy Chaos Demo 4 tình huống (tráo ID TX004->TX999, lệch $0.01, replay, compaction)
+	$(TOOLS) python scripts/demo_chaos.py
+
+chaos-live: ## Chạy Chaos Demo trên HDFS thật và tự dọn thư mục tạm sau khi xong
+	$(TOOLS) python scripts/demo_chaos.py --live --cleanup
+
+compact: ## Gộp tệp nhỏ HDFS processed/accepted (VD: RUN_ID=run_... make compact)
+	$(TOOLS) python scripts/compact_accepted.py $(RUN_ID)
+
+rollback: ## Khôi phục bản dự phòng *.prev.* thành bản công bố chính (xác thực SHA-256)
+	$(TOOLS) python scripts/rollback_snapshot.py
+
+.PHONY: help up down reset ps logs init smoke venv test test-spark lint produce fx fixture-hdfs stream spark-shell chaos chaos-live compact rollback
