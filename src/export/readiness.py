@@ -25,6 +25,7 @@ from zoneinfo import ZoneInfo
 
 from hdfs import InsecureClient
 
+from common.alerts import notify_reconciliation_blocked
 from common.config import Settings, settings
 from export.snapshot import _parse_timestamp, _staging_dir
 
@@ -611,6 +612,7 @@ def verify_reconciliation_gate(
 
     if not all_passed:
         failed = [name for name, ok in invariants.items() if not ok]
+        notify_reconciliation_blocked(audit_record, failed_invariants=failed, cfg=cfg)
         raise ReconciliationGateError(
             f"CHẶN CÔNG BỐ snapshot_id={snapshot_id} (run_id={run_id}): "
             f"bất biến không khớp {failed} "

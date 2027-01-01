@@ -45,9 +45,16 @@ class Settings:
     fx_timeout_s: float = float(_env("FX_TIMEOUT_S", "10"))
     fx_retries: int = int(_env("FX_RETRIES", "3"))
 
-    # Spark Structured Streaming micro-batch trigger (VD: "30 seconds" để giảm file nhỏ HDFS;
-    # đặt rỗng hoặc "0 seconds" khi cần demo phản hồi tức thì).
+    # Spark Structured Streaming micro-batch trigger (Seminar 2 - giảm small files trên HDFS).
+    # Đặt rỗng hoặc "0 seconds" khi cần demo phản hồi tức thì.
     spark_trigger_interval: str | None = _env("SPARK_TRIGGER_INTERVAL")
+
+    # Cảnh báo thời gian thực (tùy chọn, tắt mặc định nếu để trống; luôn fail-open).
+    zalo_bot_token: str | None = _env("ZALO_BOT_TOKEN")
+    zalo_chat_id: str | None = _env("ZALO_CHAT_ID")
+    zalo_bot_api_base: str = _env("ZALO_BOT_API_BASE", "https://bot-api.zaloplatforms.com")
+    alert_webhook_url: str | None = _env("ALERT_WEBHOOK_URL")
+    alert_timeout_s: float = float(_env("ALERT_TIMEOUT_S", "3"))
 
     timezone: str = _env("APP_TIMEZONE", "Asia/Ho_Chi_Minh")
 
