@@ -28,6 +28,7 @@ from zoneinfo import ZoneInfo
 
 from hdfs import InsecureClient
 
+from common.alerts import notify_snapshot_rolled_back
 from common.config import Settings, settings
 from common.schemas import ACCEPTED_COLUMNS
 from export.snapshot import (
@@ -505,6 +506,7 @@ def rollback_published_snapshot(
         overwrite=True,
     )
     record["audit_path"] = audit_path
+    notify_snapshot_rolled_back(record, cfg=cfg)
     logger.info(
         "[Rollback] Đã khôi phục thành công %s → %s (SHA-256 hợp lệ, audit=%s)",
         from_snapshot_id,

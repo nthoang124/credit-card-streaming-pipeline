@@ -1,12 +1,11 @@
-"""Tiện ích cài đặt và kiểm thử nhanh Zalo Bot cảnh báo cho buổi vấn đáp.
+"""Tiện ích cài đặt và kiểm thử nhanh 4 mức cảnh báo Zalo Bot cho buổi vấn đáp.
 
 Ví dụ:
-    # Bước 1: Nhắn 1 tin bất kỳ cho Zalo Bot của bạn rồi chạy lệnh lấy chat_id
+    # Lấy chat_id sau khi nhắn 1 tin bất kỳ cho Bot
     python scripts/zalo_alert_tool.py --get-chat-id
 
-    # Bước 2: Sau khi thêm ZALO_BOT_TOKEN và ZALO_CHAT_ID vào .env, test bắn cảnh báo thật
-    python scripts/zalo_alert_tool.py --test-fraud
-    python scripts/zalo_alert_tool.py --test-circuit-breaker
+    # Bắn thử trọn bộ 4 mức: FRAUD (🚨), CRITICAL (🛑), WARNING (⚠️), INFO (ℹ️)
+    python scripts/zalo_alert_tool.py --test-all
 """
 
 from __future__ import annotations
@@ -23,14 +22,17 @@ if str(ROOT / "src") not in sys.path:
 from common.alerts import (  # noqa: E402
     fetch_zalo_chat_id,
     notify_fraud_batch,
+    notify_fx_scraping_fallback,
     notify_reconciliation_blocked,
+    notify_snapshot_published,
+    notify_snapshot_rolled_back,
 )
 from common.config import settings  # noqa: E402
 
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
-        description="Lấy ZALO_CHAT_ID qua getUpdates và gửi thử cảnh báo Zalo Bot."
+        description="Lấy ZALO_CHAT_ID qua getUpdates và gửi thử 4 mức cảnh báo Zalo Bot."
     )
     parser.add_argument(
         "--token",
@@ -50,12 +52,32 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--test-fraud",
         action="store_true",
-        help="Gửi thử 1 tin nhắn cảnh báo giao dịch gian lận lên Zalo.",
+        help="Gửi thử cảnh báo [FRAUD] giao dịch gian lận.",
     )
     parser.add_argument(
         "--test-circuit-breaker",
         action="store_true",
-        help="Gửi thử 1 tin nhắn cảnh báo Circuit Breaker chặn publish lên Zalo.",
+        help="Gửi thử cảnh báo [CRITICAL] Circuit Breaker chặn publish.",
+    )
+    parser.add_argument(
+        "--test-fx-fallback",
+        action="store_true",
+        help="Gửi thử cảnh báo [WARNING] tỷ giá VCB chuyển Web Scraping dự phòng.",
+    )
+    parser.add_argument(
+        "--test-publish",
+        action="store_true",
+        help="Gửi thử thông báo [INFO] Airflow công bố Snapshot mới.",
+    )
+    parser.add_argument(
+        "--test-rollback",
+        action="store_true",
+        help="Gửi thử thông báo [INFO] Rollback bản dự phòng .prev.",
+    )
+    parser.add_argument(
+        "--test-all",
+        action="store_true",
+        help="Gửi thử đủ cả 4 mức (FRAUD, CRITICAL, WARNING, INFO).",
     )
     args = parser.parse_args(argv)
 
@@ -102,8 +124,27 @@ def main(argv: list[str] | None = None) -> int:
         alert_webhook_url=None,
     )
 
-    sent_any = False
-    if args.test_fraud or not args.test_circuit_breaker:
+    any_flag = any(
+        [
+            args.test_all,
+            args.test_fraud,
+            args.test_circuit_breaker,
+            args.test_fx_fallback,
+            args.test_publish,
+            args.test_rollback,
+        ]
+    )
+    do_fraud = args.test_all or args.test_fraud or not any_flag
+    do_cb = args.test_all or args.test_circuit_breaker
+    do_fx = args.test_all or args.test_fx_fallback
+    do_pub = args.test_all or args.test_publish
+    do_rb = args.test_all or args.test_rollback
+
+    all_ok = True
+    def _status(ok_flag: bool) -> str:
+        return "THÀNH CÔNG" if ok_flag else "THẤT BẠI"
+
+    if do_fraud:
         ok = notify_fraud_batch(
             [
                 {
@@ -111,20 +152,20 @@ def main(argv: list[str] | None = None) -> int:
                     "run_id": "run_demo_zalo_live",
                     "user_id": "0",
                     "card_id": "0",
-                    "amount_usd": "124.59",
+                    "amount_usd": "287.13",
                     "use_chip": "Online Transaction",
-                    "merchant_name": "-727612092139916043",
-                    "transaction_date": "2015-11-12",
-                    "transaction_time": "15:35:00",
+                    "merchant_name": "-8194607650924472520",
+                    "transaction_date": "2015-11-15",
+                    "transaction_time": "12:55:00",
                 }
             ],
             batch_id=1,
             cfg=cfg,
         )
-        print(f"Gửi cảnh báo Fraud lên Zalo: {'THÀNH CÔNG' if ok else 'THẤT BẠI'}")
-        sent_any = sent_any or ok
+        print(f"[FRAUD]    Cảnh báo gian lận lên Zalo        : {_status(ok)}")
+        all_ok = all_ok and ok
 
-    if args.test_circuit_breaker:
+    if do_cb:
         ok = notify_reconciliation_blocked(
             {
                 "snapshot_id": "20990101_000001",
@@ -138,10 +179,52 @@ def main(argv: list[str] | None = None) -> int:
             failed_invariants=["two_way_id_match_kafka_hdfs"],
             cfg=cfg,
         )
-        print(f"Gửi cảnh báo Circuit Breaker lên Zalo: {'THÀNH CÔNG' if ok else 'THẤT BẠI'}")
-        sent_any = sent_any or ok
+        print(f"[CRITICAL] Cảnh báo Circuit Breaker lên Zalo : {_status(ok)}")
+        all_ok = all_ok and ok
 
-    return 0 if sent_any else 1
+    if do_fx:
+        ok = notify_fx_scraping_fallback(
+            {
+                "fx_date": "2027-01-01",
+                "rate": "25820.00",
+                "retrieval_method": "scraping",
+            },
+            api_error="ConnectionError: http://invalid.local/pXML.aspx unreachable",
+            cfg=cfg,
+        )
+        print(f"[WARNING]  Cảnh báo FX Fallback lên Zalo     : {_status(ok)}")
+        all_ok = all_ok and ok
+
+    if do_pub:
+        demo_sha = "fd4f28c3ec1ec0654cfb80aeffbe1f19d38e1628806b2e838fb57c1d8a56da07"
+        ok = notify_snapshot_published(
+            {
+                "snapshot_id": "20261231_164440",
+                "run_id": "run_20261229_144034_full",
+                "row_count": 19362,
+                "total_amount_vnd": "40163170427",
+                "checksum_sha256": demo_sha,
+            },
+            cfg=cfg,
+        )
+        print(f"[INFO]     Thông báo Publish Snapshot Zalo   : {_status(ok)}")
+        all_ok = all_ok and ok
+
+    if do_rb:
+        ok = notify_snapshot_rolled_back(
+            {
+                "from_snapshot_id": "20261231_164440",
+                "to_snapshot_id": "20261230_215235",
+                "row_count": 19362,
+                "total_amount_vnd": "40163170427",
+                "reason": "Demo khôi phục bản dự phòng .prev",
+            },
+            cfg=cfg,
+        )
+        print(f"[INFO]     Thông báo Rollback lên Zalo       : {_status(ok)}")
+        all_ok = all_ok and ok
+
+    return 0 if all_ok else 1
 
 
 if __name__ == "__main__":

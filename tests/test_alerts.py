@@ -9,7 +9,10 @@ from common.alerts import (
     fetch_zalo_chat_id,
     is_alerting_enabled,
     notify_fraud_batch,
+    notify_fx_scraping_fallback,
     notify_reconciliation_blocked,
+    notify_snapshot_published,
+    notify_snapshot_rolled_back,
     send_alert,
 )
 from common.config import settings
@@ -261,3 +264,63 @@ def test_fetch_zalo_chat_id_parses_get_updates():
     }
     assert captured[0][0] == "https://bot-api.zaloplatforms.com/bottok_abc/getUpdates"
     assert captured[0][1] == {"timeout": 15}
+
+
+def test_zalo_warning_fx_fallback_and_info_publish_rollback():
+    cfg = replace(
+        _base_disabled_cfg(),
+        zalo_bot_token="tok_4levels",
+        zalo_chat_id="chat_xyz",
+    )
+    sent = []
+
+    def fake_open(req, timeout=0):
+        sent.append(json.loads(req.data.decode("utf-8")))
+        return _FakeResponse()
+
+    assert (
+        notify_fx_scraping_fallback(
+            {"fx_date": "2027-01-01", "rate": "25820.00", "retrieval_method": "scraping"},
+            api_error="TimeoutError: API down",
+            cfg=cfg,
+            urlopen_fn=fake_open,
+        )
+        is True
+    )
+    assert (
+        notify_snapshot_published(
+            {
+                "snapshot_id": "20261231_164440",
+                "run_id": "run_full",
+                "row_count": 19362,
+                "total_amount_vnd": "40163170427",
+                "checksum_sha256": "abcdef0123456789abcdef0123456789",
+            },
+            cfg=cfg,
+            urlopen_fn=fake_open,
+        )
+        is True
+    )
+    assert (
+        notify_snapshot_rolled_back(
+            {
+                "from_snapshot_id": "20261231_164440",
+                "to_snapshot_id": "20261230_215235",
+                "row_count": 19362,
+                "total_amount_vnd": "40163170427",
+                "reason": "Test rollback",
+            },
+            cfg=cfg,
+            urlopen_fn=fake_open,
+        )
+        is True
+    )
+
+    assert len(sent) == 3
+    assert "⚠️ [WARNING]" in sent[0]["text"]
+    assert "25820.00 VND/USD" in sent[0]["text"]
+    assert "ℹ️ [INFO]" in sent[1]["text"]
+    assert "20261231_164440" in sent[1]["text"]
+    assert "abcdef0123456789…" in sent[1]["text"]
+    assert "ℹ️ [INFO]" in sent[2]["text"]
+    assert "20261230_215235" in sent[2]["text"]
