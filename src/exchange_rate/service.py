@@ -17,6 +17,7 @@ from zoneinfo import ZoneInfo
 
 from hdfs import HdfsError, InsecureClient
 
+from common.alerts import notify_fx_scraping_fallback
 from common.config import Settings, settings
 from common.schemas import FX_RATE_COLUMNS
 
@@ -118,9 +119,11 @@ def get_or_fetch(
 
     fetch_api = api_fetcher or (lambda d, t: api.fetch(d, t, cfg=cfg))
     fetch_scraper = scraper_fetcher or (lambda d, t: scraper.fetch(d, t, cfg=cfg))
+    fallback_api_error: str | None = None
     try:
         fx_rate = fetch_api(target_date, now)
     except Exception as api_exc:  # noqa: BLE001
+        fallback_api_error = str(api_exc)
         logger.warning(
             "Lấy tỷ giá qua API thất bại (%s), chuyển sang scraping dự phòng...",
             api_exc,
@@ -135,6 +138,8 @@ def get_or_fetch(
 
     record = serialize_fx_rate(fx_rate)
     saved = _write_rate_immutable(client, target_path, record)
+    if fallback_api_error is not None:
+        notify_fx_scraping_fallback(saved, api_error=fallback_api_error, cfg=cfg)
     logger.info(
         "Đã lưu tỷ giá fx_date=%s: rate=%s method=%s path=%s",
         saved["fx_date"],

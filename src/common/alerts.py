@@ -107,13 +107,18 @@ def _build_zalo_payload(
     return {"chat_id": chat_id, "text": text}
 
 
+def _default_urlopen(req: urllib.request.Request, timeout: float) -> Any:
+    return urllib.request.urlopen(req, timeout=timeout)
+
+
 def _post_json(
     url: str,
     payload: dict[str, Any],
     *,
     timeout_s: float,
-    urlopen_fn: Callable[..., Any],
+    urlopen_fn: Callable[..., Any] | None,
 ) -> bytes:
+    opener = urlopen_fn or _default_urlopen
     data = json.dumps(payload, ensure_ascii=False).encode("utf-8")
     req = urllib.request.Request(
         url,
@@ -124,7 +129,7 @@ def _post_json(
         },
         method="POST",
     )
-    with urlopen_fn(req, timeout=timeout_s) as resp:
+    with opener(req, timeout=timeout_s) as resp:
         return resp.read()
 
 
@@ -133,7 +138,7 @@ def fetch_zalo_chat_id(
     *,
     timeout_s: int = 20,
     api_base: str | None = None,
-    urlopen_fn: Callable[..., Any] = urllib.request.urlopen,
+    urlopen_fn: Callable[..., Any] | None = None,
 ) -> dict[str, Any] | None:
     """Gọi Zalo Bot `getUpdates` (long polling) để lấy `chat_id` sau khi nhắn cho bot."""
     base = (api_base or settings.zalo_bot_api_base).rstrip("/")
@@ -175,7 +180,7 @@ def send_alert(
     severity: str = "WARNING",
     fields: Mapping[str, str] | None = None,
     cfg: Settings = settings,
-    urlopen_fn: Callable[..., Any] = urllib.request.urlopen,
+    urlopen_fn: Callable[..., Any] | None = None,
 ) -> bool:
     """Gửi cảnh báo tới các kênh đã bật; luôn fail-open (trả True nếu gửi được ≥ 1 kênh)."""
     if not is_alerting_enabled(cfg):
@@ -245,7 +250,7 @@ def notify_fraud_batch(
     batch_id: int,
     total_count: int | None = None,
     cfg: Settings = settings,
-    urlopen_fn: Callable[..., Any] = urllib.request.urlopen,
+    urlopen_fn: Callable[..., Any] | None = None,
 ) -> bool:
     """Gửi cảnh báo gian lận tức thì cho một micro-batch Spark (gộp gọn để tránh spam)."""
     if not fraud_records or not is_alerting_enabled(cfg):
@@ -321,7 +326,7 @@ def notify_reconciliation_blocked(
     *,
     failed_invariants: Sequence[str],
     cfg: Settings = settings,
-    urlopen_fn: Callable[..., Any] = urllib.request.urlopen,
+    urlopen_fn: Callable[..., Any] | None = None,
 ) -> bool:
     """Gửi cảnh báo đỏ khi Circuit Breaker (`reconcile_gate`) CHẶN công bố snapshot."""
     if not is_alerting_enabled(cfg):
@@ -351,6 +356,104 @@ def notify_reconciliation_blocked(
         "CIRCUIT BREAKER: Đã chặn công bố Snapshot do lệch đối soát!",
         body,
         severity="CRITICAL",
+        fields=fields,
+        cfg=cfg,
+        urlopen_fn=urlopen_fn,
+    )
+
+
+def notify_fx_scraping_fallback(
+    fx_record: Mapping[str, Any],
+    *,
+    api_error: str,
+    cfg: Settings = settings,
+    urlopen_fn: Callable[..., Any] | None = None,
+) -> bool:
+    """Gửi cảnh báo mức WARNING khi XML API Vietcombank lỗi và đã chuyển sang Web Scraping."""
+    if not is_alerting_enabled(cfg):
+        return False
+
+    short_err = api_error.strip().splitlines()[0][:180] if api_error else "Không rõ nguyên nhân"
+    fields = {
+        "Ngày áp dụng (fx_date)": str(fx_record.get("fx_date", "?")),
+        "Tỷ giá mua CK": f"{fx_record.get('rate', '?')} VND/USD",
+        "Phương thức dự phòng": str(fx_record.get("retrieval_method", "scraping")),
+        "Lỗi XML API gốc": short_err,
+    }
+    body = (
+        "XML API tỷ giá Vietcombank không phản hồi sau các lần thử lại. "
+        "Hệ thống đã tự động chuyển sang mô-đun Web Scraping và lưu bất biến lên HDFS "
+        "để Spark Streaming quy đổi VND không bị gián đoạn."
+    )
+    return send_alert(
+        "Tỷ giá Vietcombank chuyển sang Web Scraping dự phòng",
+        body,
+        severity="WARNING",
+        fields=fields,
+        cfg=cfg,
+        urlopen_fn=urlopen_fn,
+    )
+
+
+def notify_snapshot_published(
+    manifest: Mapping[str, Any],
+    *,
+    cfg: Settings = settings,
+    urlopen_fn: Callable[..., Any] | None = None,
+) -> bool:
+    """Gửi thông báo mức INFO sau khi Airflow công bố Snapshot mới thành công lên HDFS."""
+    if not is_alerting_enabled(cfg):
+        return False
+
+    sha = str(manifest.get("checksum_sha256", ""))
+    short_sha = f"{sha[:16]}…" if len(sha) > 16 else (sha or "N/A")
+    fields = {
+        "Mã bản chụp": str(manifest.get("snapshot_id", "?")),
+        "Phiên dữ liệu (run_id)": str(manifest.get("run_id", "?")),
+        "Giao dịch thành công": str(manifest.get("row_count", "?")),
+        "Tổng doanh số VND": f"{manifest.get('total_amount_vnd', '?')} VND",
+        "Checksum SHA-256": short_sha,
+    }
+    body = (
+        "Airflow DAG report_snapshot_daily đã hoàn tất 5/5 tác vụ (Data Readiness Sensor READY "
+        "+ Reconciliation Gate 6/6 PASS). Báo cáo Power BI Desktop đã sẵn sàng bấm Làm mới."
+    )
+    return send_alert(
+        "Đã công bố Snapshot báo cáo mới lên HDFS",
+        body,
+        severity="INFO",
+        fields=fields,
+        cfg=cfg,
+        urlopen_fn=urlopen_fn,
+    )
+
+
+def notify_snapshot_rolled_back(
+    record: Mapping[str, Any],
+    *,
+    cfg: Settings = settings,
+    urlopen_fn: Callable[..., Any] | None = None,
+) -> bool:
+    """Gửi thông báo mức INFO sau khi khôi phục nguyên tử bản dự phòng *.prev.* thành công."""
+    if not is_alerting_enabled(cfg):
+        return False
+
+    fields = {
+        "Bản chụp cũ": str(record.get("from_snapshot_id", "?")),
+        "Khôi phục sang": str(record.get("to_snapshot_id", "?")),
+        "Số dòng / Tổng VND": (
+            f"{record.get('row_count', '?')} GD | {record.get('total_amount_vnd', '?')} VND"
+        ),
+        "Lý do": str(record.get("reason", "Khôi phục thủ công")),
+    }
+    body = (
+        "Đã xác thực SHA-256 hợp lệ và khôi phục bản dự phòng *.prev.* lên thư mục published/. "
+        "Bấm Làm mới trên Power BI Desktop để đồng bộ lại báo cáo."
+    )
+    return send_alert(
+        "Đã khôi phục (Rollback) Snapshot báo cáo thành công",
+        body,
+        severity="INFO",
         fields=fields,
         cfg=cfg,
         urlopen_fn=urlopen_fn,

@@ -83,9 +83,11 @@ def report_snapshot_daily():
 
     @task
     def publish(snapshot_id: str) -> None:
+        from common.alerts import notify_snapshot_published
         from export.snapshot import publish as f
 
-        f(snapshot_id)
+        manifest = f(snapshot_id)
+        notify_snapshot_published(manifest)
 
     inputs = resolve_inputs()
     wait_for_data_ready >> inputs

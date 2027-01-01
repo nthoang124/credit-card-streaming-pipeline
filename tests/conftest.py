@@ -16,14 +16,23 @@ import pytest
 collect_ignore_glob = [] if importlib.util.find_spec("pyspark") else ["test_streaming*.py"]
 
 
+@pytest.fixture(autouse=True)
+def _block_live_alerts_in_pytest(monkeypatch):
+    """Chặn gửi tin nhắn Zalo/Webhook thật khi chạy pytest trên máy có .env thật."""
+
+    def _blocked_urlopen(req, timeout=0):
+        raise RuntimeError("Live alert network call blocked inside pytest")
+
+    monkeypatch.setattr("common.alerts._default_urlopen", _blocked_urlopen)
+
+
 @pytest.fixture(scope="session")
 def spark():
     """SparkSession local cho unit test, không đụng cụm Spark và HDFS."""
-    pytest.importorskip("pyspark")
-    from pyspark.sql import SparkSession
+    pyspark_sql = pytest.importorskip("pyspark.sql")
 
     session = (
-        SparkSession.builder.master("local[2]")  # ghi đè spark.master của spark-defaults.conf
+        pyspark_sql.SparkSession.builder.master("local[2]")  # ghi đè spark-defaults.conf
         .appName("pytest")
         .config("spark.hadoop.fs.defaultFS", "file:///")  # đường dẫn không scheme là file local
         .config("spark.sql.shuffle.partitions", "2")
